@@ -1,0 +1,7 @@
+# AI Agent Workspace — Cloudflare Worker
+# لا أسرار هنا: الأسرار تُضبط في لوحة Cloudflare (Settings → Variables and Secrets)
+# أو بأمر: wrangler secret put DATABASE_URL (وهكذا لبقية الأسرار).
+name = "ai-agent-server"
+main = "worker.js"
+compatibility_date = "2025-01-01"
+workers_dev = true

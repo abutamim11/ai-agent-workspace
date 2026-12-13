@@ -14,6 +14,11 @@ const path = require('node:path');
 const PORT = parseInt(process.env.PORT || '3000', 10);
 const HOST = process.env.HOST || '0.0.0.0';
 const SERVER_API_KEY = (process.env.SERVER_API_KEY || '').trim();
+// بريد المشرفين المسموح لهم بدخول الإدارة بحساب التطبيق (فواصل).
+// إن غاب المتغير أو فرغ فالافتراضي بريد مالك التطبيق.
+const ADMIN_EMAILS = (process.env.ADMIN_EMAILS || '').split(',')
+  .map(e => e.trim().toLowerCase()).filter(Boolean);
+if (!ADMIN_EMAILS.length) ADMIN_EMAILS.push('baligh212@gmail.com');
 const MAX_BODY_BYTES = parseInt(process.env.MAX_BODY_BYTES || '1048576', 10); // 1MB
 const PROVIDER_TIMEOUT_MS = parseInt(process.env.PROVIDER_TIMEOUT_MS || '120000', 10);
 const RATE_LIMIT_PER_MINUTE = parseInt(process.env.RATE_LIMIT_PER_MINUTE || '60', 10);
@@ -235,6 +240,39 @@ function authorized(req) {
   const header = req.headers.authorization || '';
   const token = header.startsWith('Bearer ') ? header.slice(7).trim() : '';
   return timingSafeStrEqual(token, SERVER_API_KEY);
+}
+
+function bearerToken(req) {
+  const header = req.headers.authorization || '';
+  return header.startsWith('Bearer ') ? header.slice(7).trim() : '';
+}
+
+function isAdmin(user) {
+  return Boolean(user) && ADMIN_EMAILS.includes(String(user.email || '').toLowerCase());
+}
+
+// صلاحية الإدارة (/admin/stats و/providers من صفحة الإدارة): إما مفتاح
+// السيرفر الصحيح، أو Bearer token حساب تطبيق صالح بريده ضمن ADMIN_EMAILS.
+// يعيد { ok:true, user? } أو { ok:false, status, error }:
+// دون بيانات دخول أو بتوكن غير صالح 401، وحساب صالح غير مشرف 403،
+// وقاعدة Neon غير متاحة عند التحقق من التوكن 503.
+async function checkAdminAccess(req) {
+  if (SERVER_API_KEY && authorized(req)) return { ok: true };
+  const token = bearerToken(req);
+  if (!token) {
+    return { ok: false, status: 401, error: 'غير مصرّح: سجّل الدخول بحساب مشرف أو أدخل مفتاح سيرفر صحيحاً' };
+  }
+  if (!(await ensureDbReady())) {
+    return { ok: false, status: 503, error: 'قاعدة البيانات السحابية غير متاحة حالياً، حاول مجدداً بعد قليل' };
+  }
+  const user = verifyToken(token);
+  if (!user) {
+    return { ok: false, status: 401, error: 'جلسة غير صالحة أو منتهية، سجّل الدخول مجدداً' };
+  }
+  if (!isAdmin(user)) {
+    return { ok: false, status: 403, error: 'هذا الحساب ليس مشرفاً، فلا يمكنه فتح الإدارة' };
+  }
+  return { ok: true, user };
 }
 
 // حد معدل أشد لمحاولات إنشاء الحساب وتسجيل الدخول لكل IP
@@ -784,7 +822,8 @@ async function handleTeam(req, res) {
 
 /* ------------------------------------------------------------------ */
 /* صفحة الإدارة /admin (HTML عربي RTL مكتمل بذاته، دون أسرار)          */
-/* المفتاح يدخله المدير ويُحفظ في sessionStorage فقط.                   */
+/* الدخول الأساسي بحساب التطبيق للمشرف (ADMIN_EMAILS)، وخيار ثانوي     */
+/* بمفتاح السيرفر؛ التوكن/المفتاح يُحفظ في sessionStorage فقط.         */
 /* ------------------------------------------------------------------ */
 const ADMIN_HTML = `<!DOCTYPE html>
 <html lang="ar" dir="rtl">
@@ -803,13 +842,17 @@ const ADMIN_HTML = `<!DOCTYPE html>
   h2 { font-size:1.1rem; margin:0 0 12px; color:#9fd0ff; }
   .card { background:#121c30; border:1px solid #22345a; border-radius:14px;
           padding:18px; margin-top:16px; box-shadow:0 6px 24px rgba(0,0,0,.35); }
-  label { display:block; margin-bottom:6px; color:#b9c9e2; }
-  input[type=password] { width:100%; padding:12px; border-radius:10px; border:1px solid #2c4470;
-          background:#0b1220; color:#e6edf7; font-size:1rem; direction:ltr; text-align:left; }
+  label { display:block; margin:12px 0 6px; color:#b9c9e2; }
+  label:first-of-type { margin-top:0; }
+  input[type=password], input[type=email] { width:100%; padding:12px; border-radius:10px;
+          border:1px solid #2c4470; background:#0b1220; color:#e6edf7;
+          font-size:1rem; direction:ltr; text-align:left; }
   button { background:#2563eb; color:#fff; border:0; border-radius:10px; padding:11px 22px;
            font-size:1rem; cursor:pointer; margin-top:14px; }
   button:hover { background:#1d4ed8; }
+  button:disabled { background:#334155; cursor:wait; }
   button.ghost { background:transparent; border:1px solid #2c4470; color:#cfe2ff; margin-top:0; }
+  button.small { padding:8px 16px; font-size:.9rem; }
   .actions { display:flex; gap:10px; flex-wrap:wrap; }
   .grid { display:grid; grid-template-columns:repeat(auto-fit,minmax(150px,1fr)); gap:12px; }
   .stat { background:#0b1220; border:1px solid #22345a; border-radius:12px; padding:14px; text-align:center; }
@@ -827,6 +870,8 @@ const ADMIN_HTML = `<!DOCTYPE html>
   #msg { margin-top:12px; min-height:1.4em; }
   .hidden { display:none; }
   .muted { color:#93a9c9; font-size:.9rem; }
+  details.alt { margin-top:18px; border-top:1px solid #22345a; padding-top:12px; }
+  details.alt summary { cursor:pointer; color:#93a9c9; font-size:.9rem; }
 </style>
 </head>
 <body>
@@ -840,11 +885,19 @@ const ADMIN_HTML = `<!DOCTYPE html>
   </header>
 
   <section class="card" id="loginCard">
-    <h2>دخول الإدارة</h2>
-    <label for="keyInput">مفتاح السيرفر (SERVER_API_KEY)</label>
-    <input type="password" id="keyInput" autocomplete="current-password" placeholder="أدخل مفتاح السيرفر">
+    <h2>دخول الإدارة بحساب التطبيق</h2>
+    <label for="emailInput">البريد الإلكتروني</label>
+    <input type="email" id="emailInput" autocomplete="username" placeholder="name@example.com">
+    <label for="passwordInput">كلمة مرور حساب التطبيق</label>
+    <input type="password" id="passwordInput" autocomplete="current-password" placeholder="كلمة مرور حسابك في التطبيق">
     <button id="loginBtn" type="button">دخول</button>
-    <p class="muted">يُحفظ المفتاح في جلسة المتصفح الحالية فقط (sessionStorage) ويُمسح عند تسجيل الخروج أو إغلاق التبويب.</p>
+    <p class="muted">الدخول للمشرفين فقط (بريدك ضمن قائمة المشرفين في إعدادات السيرفر). يُحفظ توكن الجلسة في جلسة المتصفح الحالية فقط (sessionStorage) ويُمسح عند تسجيل الخروج أو إغلاق التبويب، ولا تُحفظ كلمة المرور أبداً.</p>
+    <details class="alt">
+      <summary>الدخول بمفتاح السيرفر بدلاً من ذلك</summary>
+      <label for="keyInput">مفتاح السيرفر (SERVER_API_KEY)</label>
+      <input type="password" id="keyInput" autocomplete="off" placeholder="أدخل مفتاح السيرفر">
+      <button class="small" id="keyLoginBtn" type="button">دخول بالمفتاح</button>
+    </details>
     <p id="msg" role="alert"></p>
   </section>
 
@@ -873,12 +926,17 @@ const ADMIN_HTML = `<!DOCTYPE html>
 </div>
 <script>
 (function () {
+  var TOKEN_NAME = 'admin_token';
   var KEY_NAME = 'admin_server_key';
   var loginCard = document.getElementById('loginCard');
   var panel = document.getElementById('panel');
   var topActions = document.getElementById('topActions');
   var msg = document.getElementById('msg');
+  var emailInput = document.getElementById('emailInput');
+  var passwordInput = document.getElementById('passwordInput');
   var keyInput = document.getElementById('keyInput');
+  var loginBtn = document.getElementById('loginBtn');
+  var keyLoginBtn = document.getElementById('keyLoginBtn');
 
   function esc(s) {
     return String(s == null ? '' : s)
@@ -897,15 +955,22 @@ const ADMIN_HTML = `<!DOCTYPE html>
     if (n < 1048576) return (n / 1024).toFixed(1) + ' KB';
     return (n / 1048576).toFixed(2) + ' MB';
   }
-  function getJson(path, key) {
-    var headers = {};
-    if (key) headers['X-Server-Key'] = key;
-    return fetch(path, { headers: headers }).then(function (r) {
+  function requestJson(path, options) {
+    return fetch(path, options || {}).then(function (r) {
       return r.json().catch(function () { return {}; }).then(function (data) {
-        if (!r.ok) throw new Error(data.error || ('HTTP ' + r.status));
+        if (!r.ok) {
+          var err = new Error(data.error || ('HTTP ' + r.status));
+          err.status = r.status;
+          throw err;
+        }
         return data;
       });
+    }, function () {
+      throw new Error('تعذر الاتصال بالسيرفر، تحقق من الاتصال وحاول مجدداً');
     });
+  }
+  function getJson(path, headers) {
+    return requestJson(path, { headers: headers || {} });
   }
   function statCard(value, label, cls) {
     return '<div class="stat"><div class="v ' + (cls || '') + '">' + esc(value) +
@@ -944,60 +1009,134 @@ const ADMIN_HTML = `<!DOCTYPE html>
       'آخر تحديث: ' + new Date().toLocaleString('ar');
   }
 
-  function load(key) {
+  function showLogin(text, cls) {
+    panel.classList.add('hidden');
+    topActions.classList.add('hidden');
+    loginCard.classList.remove('hidden');
+    msg.textContent = text || '';
+    msg.className = cls || '';
+  }
+  function clearSession() {
+    sessionStorage.removeItem(TOKEN_NAME);
+    sessionStorage.removeItem(KEY_NAME);
+  }
+  function savedHeaders() {
+    var token = sessionStorage.getItem(TOKEN_NAME);
+    if (token) return { 'Authorization': 'Bearer ' + token };
+    var key = sessionStorage.getItem(KEY_NAME);
+    if (key) return { 'X-Server-Key': key };
+    return null;
+  }
+
+  // يجلب بيانات اللوحة بترويسات المصادقة المعطاة؛ عند النجاح يحفظ الجلسة،
+  // وعند الفشل يمسحها ويعيد لشاشة الدخول برسالة عربية واضحة.
+  function load(headers, saveSession) {
     msg.textContent = 'جارٍ التحقق…';
     msg.className = '';
+    loginBtn.disabled = true;
+    keyLoginBtn.disabled = true;
     return Promise.all([
       getJson('/health'),
-      getJson('/providers', key),
-      getJson('/admin/stats', key)
+      getJson('/providers', headers),
+      getJson('/admin/stats', headers)
     ]).then(function (r) {
-      sessionStorage.setItem(KEY_NAME, key);
+      if (saveSession) saveSession();
       loginCard.classList.add('hidden');
       panel.classList.remove('hidden');
       topActions.classList.remove('hidden');
       render(r[0], r[1], r[2]);
     }).catch(function (err) {
-      sessionStorage.removeItem(KEY_NAME);
-      panel.classList.add('hidden');
-      topActions.classList.add('hidden');
-      loginCard.classList.remove('hidden');
-      msg.textContent = 'تعذر الدخول: ' + err.message;
-      msg.className = 'bad';
+      clearSession();
+      var text;
+      if (err.status === 403) {
+        text = 'هذا الحساب ليس مشرفاً، فلا يمكنه فتح الإدارة. سجّل الدخول بحساب المشرف.';
+      } else if (err.status === 401) {
+        text = 'بيانات الدخول غير صحيحة أو انتهت الجلسة، حاول مجدداً.';
+      } else {
+        text = 'تعذر الدخول: ' + err.message;
+      }
+      showLogin(text, 'bad');
+    }).then(function () {
+      loginBtn.disabled = false;
+      keyLoginBtn.disabled = false;
     });
   }
 
-  document.getElementById('loginBtn').addEventListener('click', function () {
+  function loginWithAccount() {
+    var email = emailInput.value.trim();
+    var password = passwordInput.value;
+    if (!email || !password) {
+      msg.textContent = 'أدخل البريد الإلكتروني وكلمة المرور أولاً';
+      msg.className = 'bad';
+      return;
+    }
+    msg.textContent = 'جارٍ تسجيل الدخول…';
+    msg.className = '';
+    loginBtn.disabled = true;
+    requestJson('/auth/login', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ email: email, password: password })
+    }).then(function (data) {
+      passwordInput.value = '';
+      if (!data.token) throw new Error('رد غير متوقع من السيرفر');
+      return load({ 'Authorization': 'Bearer ' + data.token }, function () {
+        sessionStorage.removeItem(KEY_NAME);
+        sessionStorage.setItem(TOKEN_NAME, data.token);
+      });
+    }).catch(function (err) {
+      passwordInput.value = '';
+      loginBtn.disabled = false;
+      if (err.status === 401) {
+        showLogin('البريد الإلكتروني أو كلمة المرور غير صحيحة.', 'bad');
+      } else if (err.status === 429) {
+        showLogin('محاولات دخول كثيرة، انتظر دقيقة ثم حاول مجدداً.', 'bad');
+      } else if (err.status === 503) {
+        showLogin('قاعدة البيانات غير متاحة حالياً، حاول مجدداً بعد قليل.', 'bad');
+      } else {
+        showLogin('تعذر تسجيل الدخول: ' + err.message, 'bad');
+      }
+    });
+  }
+
+  loginBtn.addEventListener('click', loginWithAccount);
+  [emailInput, passwordInput].forEach(function (input) {
+    input.addEventListener('keydown', function (e) {
+      if (e.key === 'Enter') loginWithAccount();
+    });
+  });
+  keyLoginBtn.addEventListener('click', function () {
     var key = keyInput.value.trim();
     if (!key) { msg.textContent = 'أدخل مفتاح السيرفر أولاً'; msg.className = 'bad'; return; }
-    load(key);
+    load({ 'X-Server-Key': key }, function () {
+      sessionStorage.removeItem(TOKEN_NAME);
+      sessionStorage.setItem(KEY_NAME, key);
+    });
   });
   keyInput.addEventListener('keydown', function (e) {
-    if (e.key === 'Enter') document.getElementById('loginBtn').click();
+    if (e.key === 'Enter') keyLoginBtn.click();
   });
   document.getElementById('refreshBtn').addEventListener('click', function () {
-    var key = sessionStorage.getItem(KEY_NAME);
-    if (key) load(key);
+    var headers = savedHeaders();
+    if (headers) load(headers, null);
   });
   document.getElementById('logoutBtn').addEventListener('click', function () {
-    sessionStorage.removeItem(KEY_NAME);
+    clearSession();
+    passwordInput.value = '';
     keyInput.value = '';
-    panel.classList.add('hidden');
-    topActions.classList.add('hidden');
-    loginCard.classList.remove('hidden');
-    msg.textContent = 'تم تسجيل الخروج ومسح المفتاح من الجلسة.';
-    msg.className = 'ok';
+    showLogin('تم تسجيل الخروج ومسح الجلسة من المتصفح.', 'ok');
   });
 
-  var saved = sessionStorage.getItem(KEY_NAME);
-  if (saved) load(saved);
+  var saved = savedHeaders();
+  if (saved) load(saved, null);
 })();
 </script>
 </body>
 </html>
 `;
 
-// إحصائيات الإدارة: محمية بمفتاح السيرفر دائماً (حتى لو غاب من البيئة فالرد 401).
+// إحصائيات الإدارة: محمية بصلاحية الإدارة (مفتاح السيرفر أو توكن مشرف،
+// انظر checkAdminAccess) ودون أي منهما الرد 401.
 // لا تعيد كلمات المرور أو تجزئتها أو ملحها أو بيانات المزامنة أو أي مفتاح.
 // دون DATABASE_URL تُقرأ الحسابات من ملف JSON (storage json-file)، وفشل Neon: 503.
 function adminStats() {
@@ -1063,9 +1202,8 @@ const server = http.createServer(async (req, res) => {
       if (authRateLimited(ip)) {
         return sendError(res, 429, 'محاولات كثيرة، انتظر دقيقة ثم حاول مجدداً');
       }
-      if (!SERVER_API_KEY || !authorized(req)) {
-        return sendError(res, 401, 'غير مصرّح: يلزم مفتاح سيرفر صحيح في ترويسة X-Server-Key');
-      }
+      const access = await checkAdminAccess(req);
+      if (!access.ok) return sendError(res, access.status, access.error);
       if (!(await ensureDbReady())) {
         return sendError(res, 503, 'قاعدة البيانات السحابية غير متاحة حالياً، حاول مجدداً بعد قليل');
       }
@@ -1106,11 +1244,14 @@ const server = http.createServer(async (req, res) => {
     if (rateLimited(ip)) {
       return sendError(res, 429, 'تجاوزت حد الطلبات، انتظر قليلاً ثم حاول مجدداً');
     }
-    if (!authorized(req)) {
-      return sendError(res, 401, 'غير مصرّح: يلزم مفتاح سيرفر صحيح في ترويسة X-Server-Key');
-    }
 
+    // /providers تقبل أيضاً توكن المشرف حتى تعمل صفحة الإدارة عند
+    // الدخول بحساب التطبيق دون مفتاح السيرفر (لا تُكشف أي مفاتيح).
     if (req.method === 'GET' && path === '/providers') {
+      if (!authorized(req)) {
+        const access = await checkAdminAccess(req);
+        if (!access.ok) return sendError(res, access.status, access.error);
+      }
       return sendJson(res, 200, {
         providers: PROVIDERS.map(p => ({
           id: p.id,
@@ -1119,6 +1260,10 @@ const server = http.createServer(async (req, res) => {
           defaultModel: p.model
         }))
       });
+    }
+
+    if (!authorized(req)) {
+      return sendError(res, 401, 'غير مصرّح: يلزم مفتاح سيرفر صحيح في ترويسة X-Server-Key');
     }
     if (req.method === 'GET' && path === '/agents') {
       return sendJson(res, 200, {

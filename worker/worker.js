@@ -62,7 +62,7 @@ function providers(env) {
       id: 'gemini', name: 'Google Gemini', type: 'gemini',
       keyEnv: 'GEMINI_API_KEY',
       baseUrl: env.GEMINI_BASE_URL || 'https://generativelanguage.googleapis.com/v1beta',
-      model: env.GEMINI_MODEL || 'gemini-2.5-flash'
+      model: env.GEMINI_MODEL || 'gemini-3.5-flash-lite'
     },
     {
       id: 'openai', name: 'OpenAI', type: 'openai',
@@ -727,6 +727,7 @@ async function callProvider(env, c, provider, model, system, messages, options) 
   const key = providerKey(env, provider);
 
   if (provider.type === 'gemini') {
+    if (['gemini-2.5-flash','gemini-2.5-flash-lite','gemini-2.0-flash','gemini-2.0-flash-lite','gemini-1.5-flash'].includes(model)) model = 'gemini-3.5-flash-lite';
     const contents = messages
       .filter(m => m.role === 'user' || m.role === 'assistant')
       .map(m => ({

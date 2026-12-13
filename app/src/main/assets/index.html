@@ -592,9 +592,9 @@
       <h3>🎛️ إعدادات التوليد</h3>
       <label class="field-label">نموذج Gemini</label>
       <select id="genModelSelect" class="text-input" onchange="saveGeneration()">
-        <option value="gemini-2.5-flash">Gemini 2.5 Flash (سريع ومتوازن)</option>
+        <option value="gemini-3.5-flash-lite">Gemini 3.5 Flash-Lite (سريع ومتوازن)</option>
         <option value="gemini-2.5-pro">Gemini 2.5 Pro (استدلال عميق)</option>
-        <option value="gemini-2.5-flash-lite">Gemini 2.5 Flash-Lite (الأسرع)</option>
+        <option value="gemini-3.5-flash">Gemini 3.5 Flash (أقوى)</option>
         <option value="gemini-2.0-flash">Gemini 2.0 Flash</option>
       </select>
       <label class="field-label">الإبداع: <span id="tempValue">0.7</span></label>
@@ -652,7 +652,7 @@
       <input id="apiKeyInput" type="password" class="text-input" placeholder="AIzaSy..." />
       <label class="field-label">النموذج</label>
       <select id="modelSelect" class="text-input">
-        <option value="gemini-2.5-flash">Gemini 2.5 Flash (سريع ومتوازن)</option>
+        <option value="gemini-3.5-flash-lite">Gemini 3.5 Flash-Lite (سريع ومتوازن)</option>
         <option value="gemini-2.5-pro">Gemini 2.5 Pro (استدلال عميق)</option>
       </select>
       <button class="icon-btn primary" style="margin-top:10px; width:100%; justify-content:center; padding:10px;" onclick="saveConfig()">حفظ الإعدادات ✅</button>
@@ -749,7 +749,7 @@ const DEFAULT_AGENTS = [
 
 let state = {
   apiKey: localStorage.getItem('agent_api_key') || '',
-  model: localStorage.getItem('agent_model') || 'gemini-2.5-flash',
+  model: (['gemini-2.5-flash','gemini-2.5-flash-lite'].includes(localStorage.getItem('agent_model')) ? 'gemini-3.5-flash-lite' : (localStorage.getItem('agent_model') || 'gemini-3.5-flash-lite')), // agent_model_legacy
   agents: JSON.parse(localStorage.getItem('agent_profiles') || 'null') || DEFAULT_AGENTS,
   activeAgentId: localStorage.getItem('agent_active_id') || 'planner',
   messages: JSON.parse(localStorage.getItem('agent_messages') || '[]'),

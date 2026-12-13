@@ -783,6 +783,242 @@ async function handleTeam(req, res) {
 }
 
 /* ------------------------------------------------------------------ */
+/* صفحة الإدارة /admin (HTML عربي RTL مكتمل بذاته، دون أسرار)          */
+/* المفتاح يدخله المدير ويُحفظ في sessionStorage فقط.                   */
+/* ------------------------------------------------------------------ */
+const ADMIN_HTML = `<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex, nofollow">
+<title>إدارة الوكيل الذكي</title>
+<style>
+  * { box-sizing: border-box; }
+  body { margin:0; font-family: system-ui, "Segoe UI", Tahoma, Arial, sans-serif;
+         background:#0b1220; color:#e6edf7; line-height:1.6; }
+  .wrap { max-width:960px; margin:0 auto; padding:20px 14px 48px; }
+  header { display:flex; align-items:center; justify-content:space-between; gap:12px; flex-wrap:wrap; }
+  h1 { font-size:1.5rem; margin:8px 0; }
+  h2 { font-size:1.1rem; margin:0 0 12px; color:#9fd0ff; }
+  .card { background:#121c30; border:1px solid #22345a; border-radius:14px;
+          padding:18px; margin-top:16px; box-shadow:0 6px 24px rgba(0,0,0,.35); }
+  label { display:block; margin-bottom:6px; color:#b9c9e2; }
+  input[type=password] { width:100%; padding:12px; border-radius:10px; border:1px solid #2c4470;
+          background:#0b1220; color:#e6edf7; font-size:1rem; direction:ltr; text-align:left; }
+  button { background:#2563eb; color:#fff; border:0; border-radius:10px; padding:11px 22px;
+           font-size:1rem; cursor:pointer; margin-top:14px; }
+  button:hover { background:#1d4ed8; }
+  button.ghost { background:transparent; border:1px solid #2c4470; color:#cfe2ff; margin-top:0; }
+  .actions { display:flex; gap:10px; flex-wrap:wrap; }
+  .grid { display:grid; grid-template-columns:repeat(auto-fit,minmax(150px,1fr)); gap:12px; }
+  .stat { background:#0b1220; border:1px solid #22345a; border-radius:12px; padding:14px; text-align:center; }
+  .stat .v { font-size:1.25rem; font-weight:700; word-break:break-word; }
+  .stat .k { color:#93a9c9; font-size:.85rem; margin-top:4px; }
+  .ok { color:#4ade80; } .bad { color:#f87171; } .warn { color:#fbbf24; }
+  .tablewrap { overflow-x:auto; }
+  table { width:100%; border-collapse:collapse; font-size:.95rem; }
+  th, td { padding:10px 8px; border-bottom:1px solid #22345a; text-align:right; white-space:nowrap; }
+  th { color:#9fd0ff; }
+  td.email { direction:ltr; text-align:left; }
+  .badge { display:inline-block; padding:2px 10px; border-radius:999px; font-size:.8rem; }
+  .badge.on { background:#14532d; color:#bbf7d0; }
+  .badge.off { background:#3f2a12; color:#fde68a; }
+  #msg { margin-top:12px; min-height:1.4em; }
+  .hidden { display:none; }
+  .muted { color:#93a9c9; font-size:.9rem; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <h1>🛠️ إدارة الوكيل الذكي</h1>
+    <div class="actions hidden" id="topActions">
+      <button class="ghost" id="refreshBtn" type="button">🔄 تحديث</button>
+      <button class="ghost" id="logoutBtn" type="button">تسجيل خروج</button>
+    </div>
+  </header>
+
+  <section class="card" id="loginCard">
+    <h2>دخول الإدارة</h2>
+    <label for="keyInput">مفتاح السيرفر (SERVER_API_KEY)</label>
+    <input type="password" id="keyInput" autocomplete="current-password" placeholder="أدخل مفتاح السيرفر">
+    <button id="loginBtn" type="button">دخول</button>
+    <p class="muted">يُحفظ المفتاح في جلسة المتصفح الحالية فقط (sessionStorage) ويُمسح عند تسجيل الخروج أو إغلاق التبويب.</p>
+    <p id="msg" role="alert"></p>
+  </section>
+
+  <main id="panel" class="hidden">
+    <section class="card">
+      <h2>حالة السيرفر</h2>
+      <div class="grid" id="healthGrid"></div>
+    </section>
+    <section class="card">
+      <h2>المزودون</h2>
+      <div class="tablewrap"><table>
+        <thead><tr><th>المزود</th><th>الحالة</th><th>النموذج الافتراضي</th></tr></thead>
+        <tbody id="providersBody"></tbody>
+      </table></div>
+    </section>
+    <section class="card">
+      <h2>الحسابات (<span id="usersCount">0</span>)</h2>
+      <div class="tablewrap"><table>
+        <thead><tr><th>الاسم</th><th>البريد</th><th>تاريخ الإنشاء</th><th>آخر مزامنة</th><th>حجم المزامنة</th></tr></thead>
+        <tbody id="usersBody"></tbody>
+      </table></div>
+      <p class="muted" id="usersEmpty"></p>
+    </section>
+    <p class="muted" id="updatedAt"></p>
+  </main>
+</div>
+<script>
+(function () {
+  var KEY_NAME = 'admin_server_key';
+  var loginCard = document.getElementById('loginCard');
+  var panel = document.getElementById('panel');
+  var topActions = document.getElementById('topActions');
+  var msg = document.getElementById('msg');
+  var keyInput = document.getElementById('keyInput');
+
+  function esc(s) {
+    return String(s == null ? '' : s)
+      .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
+      .replace(/"/g, '&quot;').replace(/'/g, '&#39;');
+  }
+  function fmtDate(iso) {
+    if (!iso) return '—';
+    var d = new Date(iso);
+    if (isNaN(d.getTime())) return esc(iso);
+    return d.toLocaleString('ar', { dateStyle: 'medium', timeStyle: 'short' });
+  }
+  function fmtBytes(n) {
+    if (!n) return '0 بايت';
+    if (n < 1024) return n + ' بايت';
+    if (n < 1048576) return (n / 1024).toFixed(1) + ' KB';
+    return (n / 1048576).toFixed(2) + ' MB';
+  }
+  function getJson(path, key) {
+    var headers = {};
+    if (key) headers['X-Server-Key'] = key;
+    return fetch(path, { headers: headers }).then(function (r) {
+      return r.json().catch(function () { return {}; }).then(function (data) {
+        if (!r.ok) throw new Error(data.error || ('HTTP ' + r.status));
+        return data;
+      });
+    });
+  }
+  function statCard(value, label, cls) {
+    return '<div class="stat"><div class="v ' + (cls || '') + '">' + esc(value) +
+      '</div><div class="k">' + esc(label) + '</div></div>';
+  }
+
+  function render(health, providers, stats) {
+    var configured = (health.providersConfigured || []).join('، ') || 'لا يوجد';
+    document.getElementById('healthGrid').innerHTML =
+      statCard(health.ok ? 'يعمل ✓' : 'متعطل', 'الحالة', health.ok ? 'ok' : 'bad') +
+      statCard(health.runtime || 'node', 'بيئة التشغيل') +
+      statCard(health.storage || '—', 'التخزين') +
+      statCard(health.dbReady ? 'جاهزة ✓' : 'غير جاهزة', 'قاعدة البيانات', health.dbReady ? 'ok' : 'warn') +
+      statCard(configured, 'المزودون المهيأون') +
+      statCard(stats.usersCount, 'عدد الحسابات');
+
+    document.getElementById('providersBody').innerHTML =
+      (providers.providers || []).map(function (p) {
+        return '<tr><td>' + esc(p.name) + '</td><td>' +
+          (p.configured
+            ? '<span class="badge on">مهيأ ✓</span>'
+            : '<span class="badge off">غير مهيأ</span>') +
+          '</td><td dir="ltr" style="text-align:left">' + esc(p.defaultModel) + '</td></tr>';
+      }).join('');
+
+    document.getElementById('usersCount').textContent = stats.usersCount;
+    document.getElementById('usersBody').innerHTML =
+      (stats.users || []).map(function (u) {
+        return '<tr><td>' + esc(u.name) + '</td><td class="email">' + esc(u.email) +
+          '</td><td>' + fmtDate(u.createdAt) + '</td><td>' + fmtDate(u.lastSyncAt) +
+          '</td><td>' + fmtBytes(u.syncBytes) + '</td></tr>';
+      }).join('');
+    document.getElementById('usersEmpty').textContent =
+      stats.usersCount ? '' : 'لا توجد حسابات مسجلة بعد.';
+    document.getElementById('updatedAt').textContent =
+      'آخر تحديث: ' + new Date().toLocaleString('ar');
+  }
+
+  function load(key) {
+    msg.textContent = 'جارٍ التحقق…';
+    msg.className = '';
+    return Promise.all([
+      getJson('/health'),
+      getJson('/providers', key),
+      getJson('/admin/stats', key)
+    ]).then(function (r) {
+      sessionStorage.setItem(KEY_NAME, key);
+      loginCard.classList.add('hidden');
+      panel.classList.remove('hidden');
+      topActions.classList.remove('hidden');
+      render(r[0], r[1], r[2]);
+    }).catch(function (err) {
+      sessionStorage.removeItem(KEY_NAME);
+      panel.classList.add('hidden');
+      topActions.classList.add('hidden');
+      loginCard.classList.remove('hidden');
+      msg.textContent = 'تعذر الدخول: ' + err.message;
+      msg.className = 'bad';
+    });
+  }
+
+  document.getElementById('loginBtn').addEventListener('click', function () {
+    var key = keyInput.value.trim();
+    if (!key) { msg.textContent = 'أدخل مفتاح السيرفر أولاً'; msg.className = 'bad'; return; }
+    load(key);
+  });
+  keyInput.addEventListener('keydown', function (e) {
+    if (e.key === 'Enter') document.getElementById('loginBtn').click();
+  });
+  document.getElementById('refreshBtn').addEventListener('click', function () {
+    var key = sessionStorage.getItem(KEY_NAME);
+    if (key) load(key);
+  });
+  document.getElementById('logoutBtn').addEventListener('click', function () {
+    sessionStorage.removeItem(KEY_NAME);
+    keyInput.value = '';
+    panel.classList.add('hidden');
+    topActions.classList.add('hidden');
+    loginCard.classList.remove('hidden');
+    msg.textContent = 'تم تسجيل الخروج ومسح المفتاح من الجلسة.';
+    msg.className = 'ok';
+  });
+
+  var saved = sessionStorage.getItem(KEY_NAME);
+  if (saved) load(saved);
+})();
+</script>
+</body>
+</html>
+`;
+
+// إحصائيات الإدارة: محمية بمفتاح السيرفر دائماً (حتى لو غاب من البيئة فالرد 401).
+// لا تعيد كلمات المرور أو تجزئتها أو ملحها أو بيانات المزامنة أو أي مفتاح.
+// دون DATABASE_URL تُقرأ الحسابات من ملف JSON (storage json-file)، وفشل Neon: 503.
+function adminStats() {
+  const users = db.users.map(u => ({
+    name: u.name,
+    email: u.email,
+    createdAt: u.createdAt || null,
+    lastSyncAt: u.sync ? (u.sync.updatedAt || null) : null,
+    syncBytes: u.sync && u.sync.data
+      ? Buffer.byteLength(JSON.stringify(u.sync.data), 'utf8')
+      : 0
+  }));
+  return {
+    usersCount: users.length,
+    users,
+    storage: DATABASE_URL ? 'neon-postgres' : 'json-file',
+    dbReady
+  };
+}
+
+/* ------------------------------------------------------------------ */
 /* الخادم                                                              */
 /* ------------------------------------------------------------------ */
 const server = http.createServer(async (req, res) => {
@@ -812,6 +1048,29 @@ const server = http.createServer(async (req, res) => {
     }
 
     const ip = (req.socket && req.socket.remoteAddress) || 'unknown';
+
+    if (req.method === 'GET' && path === '/admin') {
+      res.writeHead(200, {
+        'Content-Type': 'text/html; charset=utf-8',
+        'Content-Length': Buffer.byteLength(ADMIN_HTML),
+        'Cache-Control': 'no-store',
+        'X-Content-Type-Options': 'nosniff',
+        'Content-Security-Policy': "default-src 'self'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; connect-src 'self'"
+      });
+      return res.end(ADMIN_HTML);
+    }
+    if (req.method === 'GET' && path === '/admin/stats') {
+      if (authRateLimited(ip)) {
+        return sendError(res, 429, 'محاولات كثيرة، انتظر دقيقة ثم حاول مجدداً');
+      }
+      if (!SERVER_API_KEY || !authorized(req)) {
+        return sendError(res, 401, 'غير مصرّح: يلزم مفتاح سيرفر صحيح في ترويسة X-Server-Key');
+      }
+      if (!(await ensureDbReady())) {
+        return sendError(res, 503, 'قاعدة البيانات السحابية غير متاحة حالياً، حاول مجدداً بعد قليل');
+      }
+      return sendJson(res, 200, adminStats());
+    }
 
     // الحسابات والمزامنة تنتظر تحميل قاعدة Neon (إن ضُبطت) حتى لا تُفقد بيانات
     if (path.startsWith('/auth/') || path === '/sync') {
@@ -869,7 +1128,7 @@ const server = http.createServer(async (req, res) => {
     if (req.method === 'POST' && path === '/chat') return await handleChat(req, res);
     if (req.method === 'POST' && path === '/team') return await handleTeam(req, res);
 
-    return sendError(res, 404, 'نقطة نهاية غير موجودة. المتاح: GET /health, GET /providers, GET /agents, POST /chat, POST /team, POST /auth/register, POST /auth/login, GET /auth/me, GET/PUT /sync');
+    return sendError(res, 404, 'نقطة نهاية غير موجودة. المتاح: GET /admin, GET /health, GET /providers, GET /agents, POST /chat, POST /team, POST /auth/register, POST /auth/login, GET /auth/me, GET/PUT /sync');
   } catch (err) {
     const status = (err && err.status) || 502;
     if (!res.headersSent) sendError(res, status, sanitize(err && err.message) || 'خطأ داخلي في السيرفر');

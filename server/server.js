@@ -20,6 +20,10 @@ const RATE_LIMIT_PER_MINUTE = parseInt(process.env.RATE_LIMIT_PER_MINUTE || '60'
 const AUTH_RATE_LIMIT_PER_MINUTE = parseInt(process.env.AUTH_RATE_LIMIT_PER_MINUTE || '15', 10);
 const SYNC_MAX_BYTES = parseInt(process.env.SYNC_MAX_BYTES || '5242880', 10); // 5MB
 const DATA_FILE = process.env.DATA_FILE || path.join(__dirname, 'data', 'db.json');
+// إن ضُبط DATABASE_URL (Neon Postgres) حُفظت الحسابات والمزامنة فيه بدل ملف JSON،
+// وهو المناسب للنشر المجاني ذي القرص المؤقت (مثل Koyeb + Neon).
+const DATABASE_URL = (process.env.DATABASE_URL || '').trim();
+const DB_TIMEOUT_MS = parseInt(process.env.DB_TIMEOUT_MS || '15000', 10);
 let AUTH_SECRET = (process.env.AUTH_SECRET || '').trim();
 if (!AUTH_SECRET) {
   AUTH_SECRET = crypto.randomBytes(32).toString('hex');
@@ -246,10 +250,111 @@ function authRateLimited(ip) {
 }
 
 /* ------------------------------------------------------------------ */
-/* الحسابات والتخزين السحابي (ملف JSON واحد، كتابة ذرية)               */
+/* الحسابات والتخزين السحابي                                           */
+/* وضعان: ملف JSON واحد بكتابة ذرية (محلي)، أو Neon Postgres عبر       */
+/* DATABASE_URL وHTTP SQL API بـfetch فقط (نشر مجاني بقرص مؤقت).       */
+/* في الحالتين بنية البيانات واحدة: { users: [...] } وكل مستخدم فيه    */
+/* sync لبيانات مزامنته.                                               */
 /* ------------------------------------------------------------------ */
 let db = { users: [] };
-function loadDb() {
+let dbReady = !DATABASE_URL;
+let dbInitPromise = null;
+let saveQueue = Promise.resolve();
+
+// إخفاء سلسلة الاتصال وكلمة مرورها من أي رسالة خطأ أو سجل
+function sanitizeDbError(err) {
+  let out = String((err && err.message) || err || 'خطأ غير معروف');
+  if (DATABASE_URL) {
+    out = out.split(DATABASE_URL).join('***');
+    try {
+      const u = new URL(DATABASE_URL);
+      if (u.password) out = out.split(decodeURIComponent(u.password)).join('***');
+      if (u.username) out = out.split(decodeURIComponent(u.username)).join('***');
+    } catch { /* سلسلة غير صالحة أصلاً */ }
+  }
+  return out.slice(0, 300);
+}
+
+// نقطة Neon HTTP SQL: https://<host>/sql — المضيف من سلسلة الاتصال
+// مع إزالة لاحقة -pooler، وhttp فقط للمضيف المحلي (تطوير/اختبار).
+function neonSqlEndpoint() {
+  const u = new URL(DATABASE_URL);
+  const host = u.hostname.replace(/-pooler(?=\.)/, '');
+  const isLocal = host === 'localhost' || host === '127.0.0.1' || host === '::1';
+  const port = isLocal && u.port ? ':' + u.port : '';
+  return (isLocal ? 'http' : 'https') + '://' + host + port + '/sql';
+}
+
+async function neonQuery(query, params) {
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), DB_TIMEOUT_MS);
+  let resp;
+  try {
+    resp = await fetch(neonSqlEndpoint(), {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        'Neon-Connection-String': DATABASE_URL
+      },
+      body: JSON.stringify({ query, params: params || [] }),
+      signal: controller.signal
+    });
+  } catch (err) {
+    if (err && err.name === 'AbortError') throw new Error('انتهت مهلة الاتصال بقاعدة بيانات Neon');
+    throw new Error('تعذر الاتصال بقاعدة بيانات Neon: ' + sanitizeDbError(err));
+  } finally {
+    clearTimeout(timer);
+  }
+  const raw = await resp.text();
+  let data = null;
+  try { data = JSON.parse(raw); } catch { /* نص غير JSON */ }
+  if (!resp.ok) {
+    const msg = (data && (data.message || data.error)) || ('HTTP ' + resp.status);
+    throw new Error('خطأ من قاعدة بيانات Neon: ' + sanitizeDbError(new Error(String(msg))));
+  }
+  return data || {};
+}
+
+async function initNeonDb() {
+  await neonQuery(
+    'CREATE TABLE IF NOT EXISTS app_state (' +
+    'id text PRIMARY KEY, data jsonb NOT NULL, updated_at timestamptz NOT NULL DEFAULT now())'
+  );
+  const result = await neonQuery('SELECT data FROM app_state WHERE id = $1', ['main']);
+  const rows = Array.isArray(result.rows) ? result.rows : [];
+  if (rows.length && rows[0] && rows[0].data !== undefined && rows[0].data !== null) {
+    const parsed = typeof rows[0].data === 'string' ? JSON.parse(rows[0].data) : rows[0].data;
+    if (parsed && Array.isArray(parsed.users)) db = parsed;
+  } else {
+    await neonQuery(
+      'INSERT INTO app_state (id, data, updated_at) VALUES ($1, $2::jsonb, now()) ' +
+      'ON CONFLICT (id) DO NOTHING',
+      ['main', JSON.stringify(db)]
+    );
+  }
+}
+
+// يضمن تحميل قاعدة Neon قبل خدمة الحسابات/المزامنة، مع إعادة محاولة
+// عند كل طلب إن فشل الاتصال الأولي (حتى لا تُكتب بيانات فارغة فوق السحابية).
+function ensureDbReady() {
+  if (dbReady) return Promise.resolve(true);
+  if (!dbInitPromise) {
+    dbInitPromise = initNeonDb()
+      .then(() => {
+        dbReady = true;
+        console.log('Accounts/sync storage: Neon Postgres (DATABASE_URL) | registered users:', db.users.length);
+        return true;
+      })
+      .catch(err => {
+        console.error('[خطأ] فشل الاتصال بقاعدة بيانات Neon، ستُرفض طلبات الحسابات والمزامنة مؤقتاً حتى ينجح الاتصال:', sanitizeDbError(err));
+        return false;
+      })
+      .finally(() => { dbInitPromise = null; });
+  }
+  return dbInitPromise;
+}
+
+function loadDbFile() {
   try {
     const raw = fs.readFileSync(DATA_FILE, 'utf8');
     const parsed = JSON.parse(raw);
@@ -258,13 +363,37 @@ function loadDb() {
     if (err.code !== 'ENOENT') console.warn('[تحذير] تعذر قراءة ملف البيانات، سيبدأ السيرفر بقاعدة فارغة:', err.message);
   }
 }
+
+// حفظ متسلسل: كل حفظ ينتظر سابقه حتى لا تتداخل الكتابات أو تتجاوز بعضها.
+// يعيد Promise يرفض عند فشل الحفظ حتى يبلّغ المعالج المستخدم بدل ادعاء النجاح.
 function saveDb() {
-  fs.mkdirSync(path.dirname(DATA_FILE), { recursive: true });
-  const tmp = DATA_FILE + '.tmp-' + process.pid;
-  fs.writeFileSync(tmp, JSON.stringify(db, null, 2), 'utf8');
-  fs.renameSync(tmp, DATA_FILE);
+  const snapshot = JSON.stringify(db, null, 2);
+  const task = saveQueue.then(async () => {
+    if (DATABASE_URL) {
+      await neonQuery(
+        'INSERT INTO app_state (id, data, updated_at) VALUES ($1, $2::jsonb, now()) ' +
+        'ON CONFLICT (id) DO UPDATE SET data = EXCLUDED.data, updated_at = now()',
+        ['main', snapshot]
+      );
+    } else {
+      fs.mkdirSync(path.dirname(DATA_FILE), { recursive: true });
+      const tmp = DATA_FILE + '.tmp-' + process.pid;
+      fs.writeFileSync(tmp, snapshot, 'utf8');
+      fs.renameSync(tmp, DATA_FILE);
+    }
+  });
+  // السلسلة تستمر حتى لو فشل حفظ، والفشل يصل لصاحب هذا الحفظ فقط
+  saveQueue = task.catch(err => {
+    console.error('[خطأ] فشل حفظ بيانات الحسابات والمزامنة:', sanitizeDbError(err));
+  });
+  return task;
 }
-loadDb();
+
+if (DATABASE_URL) {
+  ensureDbReady();
+} else {
+  loadDbFile();
+}
 
 function hashPassword(password, salt) {
   return crypto.scryptSync(password, salt, 64).toString('hex');
@@ -329,7 +458,12 @@ async function handleRegister(req, res) {
     sync: null
   };
   db.users.push(user);
-  saveDb();
+  try {
+    await saveDb();
+  } catch {
+    db.users = db.users.filter(u => u.id !== user.id);
+    return sendError(res, 502, 'تعذر حفظ الحساب في قاعدة البيانات، حاول مجدداً بعد قليل');
+  }
   sendJson(res, 201, { token: signToken(user), user: publicUser(user) });
 }
 async function handleLogin(req, res) {
@@ -359,8 +493,14 @@ async function handleSyncPut(req, res, user) {
   const data = sanitizeSyncData(body.data);
   if (!data) return sendError(res, 400, 'يلزم حقل data: كائن بيانات المزامنة');
   const updatedAt = new Date().toISOString();
+  const previousSync = user.sync;
   user.sync = { data, updatedAt };
-  saveDb();
+  try {
+    await saveDb();
+  } catch {
+    user.sync = previousSync;
+    return sendError(res, 502, 'تعذر حفظ بيانات المزامنة في قاعدة البيانات، حاول مجدداً بعد قليل');
+  }
   sendJson(res, 200, { ok: true, updatedAt });
 }
 
@@ -372,6 +512,7 @@ function sanitize(text, provider) {
   const key = provider ? providerKey(provider) : '';
   if (key) out = out.split(key).join('***');
   if (SERVER_API_KEY) out = out.split(SERVER_API_KEY).join('***');
+  if (DATABASE_URL) out = out.split(DATABASE_URL).join('***');
   return out.slice(0, 500);
 }
 
@@ -664,11 +805,20 @@ const server = http.createServer(async (req, res) => {
         service: 'ai-agent-workspace-server',
         version: '1.3.0',
         providersConfigured: PROVIDERS.filter(isConfigured).map(p => p.id),
+        storage: DATABASE_URL ? 'neon-postgres' : 'json-file',
+        dbReady,
         time: new Date().toISOString()
       });
     }
 
     const ip = (req.socket && req.socket.remoteAddress) || 'unknown';
+
+    // الحسابات والمزامنة تنتظر تحميل قاعدة Neon (إن ضُبطت) حتى لا تُفقد بيانات
+    if (path.startsWith('/auth/') || path === '/sync') {
+      if (!(await ensureDbReady())) {
+        return sendError(res, 503, 'قاعدة البيانات السحابية غير متاحة حالياً، حاول مجدداً بعد قليل');
+      }
+    }
 
     // نقاط الحسابات: التسجيل والدخول بحد معدل أشد، دون مفتاح سيرفر
     if (req.method === 'POST' && (path === '/auth/register' || path === '/auth/login')) {
@@ -731,5 +881,9 @@ server.listen(PORT, HOST, () => {
   console.log(`AI Agent Workspace server listening on http://${HOST}:${PORT}`);
   console.log('Configured providers:', configured.length ? configured.join(', ') : '(none — set a provider API key env var)');
   console.log('Server API key auth:', SERVER_API_KEY ? 'enabled' : 'disabled (set SERVER_API_KEY to enable)');
-  console.log('Accounts/sync data file:', DATA_FILE, '| registered users:', db.users.length);
+  if (DATABASE_URL) {
+    console.log('Accounts/sync storage: Neon Postgres via DATABASE_URL (loading…)');
+  } else {
+    console.log('Accounts/sync data file:', DATA_FILE, '| registered users:', db.users.length);
+  }
 });

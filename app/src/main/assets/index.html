@@ -412,185 +412,134 @@
     background:#fff; top:3px; right:3px; transition:.2s; }
   .switch input:checked + span { background:var(--success); }
   .switch input:checked + span:before { transform:translateX(-18px); }
+
+  /* ===== واجهة مبسطة v1.4.1 ===== */
+  :root { --bg:#0E1116; --card:#171C24; --card-2:#202834; --border:rgba(148,163,184,.16);
+          --accent:#4CC2FF; --header-bg:transparent; --nav-bg:var(--card); }
+  body.light { --bg:#F7F8FA; --card:#FFFFFF; --card-2:#EEF1F5; --border:rgba(15,23,42,.10); }
+  header { border-bottom:none; padding:10px 12px 4px; }
+  .round-btn { width:44px; height:44px; flex:none; border-radius:50%; border:none; background:transparent;
+    color:var(--text); font-size:19px; cursor:pointer; display:flex; align-items:center; justify-content:center; font-family:inherit; }
+  .round-btn:active { background:var(--card-2); }
+  .agent-badge { flex:1; display:flex; align-items:center; justify-content:center; gap:8px; background:none;
+    border:none; color:var(--text); font-family:inherit; cursor:pointer; padding:6px; min-height:48px; }
+  .agent-icon { width:34px; height:34px; border-radius:50%; font-size:17px; }
+  .agent-title { display:flex; flex-direction:column; align-items:flex-start; line-height:1.25; }
+  .agent-name { font-size:15.5px; font-weight:800; }
+  .agent-sub { font-size:11px; color:var(--muted); }
+  .agent-chev { color:var(--muted); font-size:15px; }
+  main { padding:8px 16px 20px; }
+  .view { max-width:760px; margin:0 auto; width:100%; }
+  .chat-list { display:flex; flex-direction:column; gap:18px; padding-top:8px; }
+  .panel-bar { display:flex; align-items:center; gap:10px; padding:6px 0 2px; }
+  .panel-bar h2 { font-size:19px; font-weight:800; }
+  .back-btn { width:44px; height:44px; border-radius:50%; border:none; background:var(--card-2);
+    color:var(--text); font-size:24px; cursor:pointer; line-height:1; }
+  .hint { font-size:12.5px; color:var(--muted); line-height:1.8; margin-top:6px; }
+  .section-card { border-radius:20px; padding:18px; }
+  .text-input { min-height:48px; border-radius:14px; padding:12px 14px; font-size:14.5px; }
+  .icon-btn { min-height:44px; border-radius:999px; padding:9px 16px; font-size:13.5px; justify-content:center; }
+  .mini-btn { min-height:36px; border-radius:999px; padding:6px 13px; font-size:12.5px; }
+  .empty-state { background:none; border:none; padding:9vh 4px 10px; margin-top:0; }
+  .empty-state h2 { font-size:23px; font-weight:800; margin:14px 0 8px; }
+  .empty-state p { font-size:14px; }
+  .suggest-grid { display:grid; grid-template-columns:1fr 1fr; gap:10px; margin-top:26px; text-align:right; }
+  .suggest-card { background:var(--card); border:1px solid var(--border); border-radius:18px; padding:16px 14px;
+    color:var(--text); font-family:inherit; font-size:14px; font-weight:700; cursor:pointer; text-align:right;
+    display:flex; flex-direction:column; gap:7px; min-height:92px; }
+  .suggest-card span { font-size:21px; }
+  .suggest-card small { color:var(--muted); font-weight:400; font-size:12px; line-height:1.6; }
+  .msg { font-size:calc(15px * var(--font-scale)); line-height:1.85; }
+  .msg.user { background:var(--card-2); color:var(--text); border-radius:22px; padding:11px 17px; max-width:86%; }
+  .msg.assistant { background:none; border:none; padding:2px 2px 0; }
+  .msg.team-summary { border:none; }
+  .thought-box { border-radius:14px; }
+  .composer-wrap { padding:4px 12px calc(10px + env(safe-area-inset-bottom)); max-width:784px; margin:0 auto; width:100%; }
+  .composer-wrap.hidden { display:none; }
+  .mode-chips { display:flex; gap:7px; padding:2px 4px 8px; }
+  .tool-btn { min-height:36px; padding:6px 14px; font-size:12.5px; background:transparent; }
+  .tool-btn.on { background:rgba(52,211,153,.16); }
+  .composer { background:var(--card); border:1px solid var(--border); border-radius:28px; padding:6px;
+    align-items:flex-end; box-shadow:0 6px 24px rgba(0,0,0,.18); }
+  .composer textarea { background:none; border:none; min-height:44px; max-height:130px; padding:11px 6px; font-size:15.5px; }
+  .plus-btn { font-size:24px; font-weight:300; }
+  .send-btn { width:44px; height:44px; flex:none; border-radius:50%; padding:0; font-size:20px;
+    background:var(--accent); color:#06283D; }
+  .attach-strip, .link-panel { background:none; padding:6px 4px; }
+  .drawer-overlay { display:block; opacity:0; pointer-events:none; transition:opacity .25s; }
+  .drawer-overlay.show { opacity:1; pointer-events:auto; }
+  .drawer { transform:translateX(105%); transition:transform .28s ease; width:min(88vw,350px);
+    border-radius:24px 0 0 24px; padding:18px 16px; }
+  .drawer-overlay.show .drawer { transform:translateX(0); }
+  .drawer-head { display:flex; justify-content:space-between; align-items:center; }
+  .drawer-head h3 { font-size:18px; font-weight:800; }
+  .conv-list { display:flex; flex-direction:column; gap:8px; overflow-y:auto; flex:1; min-height:80px; }
+  .conv-item { border-radius:16px; padding:13px; }
+  .drawer-menu { border-top:1px solid var(--border); padding-top:10px; display:flex; flex-direction:column; }
+  .menu-item { display:flex; align-items:center; gap:13px; background:none; border:none; color:var(--text);
+    font-family:inherit; font-size:15.5px; font-weight:600; padding:13px 8px; border-radius:14px; cursor:pointer; text-align:right; }
+  .menu-item:active { background:var(--card-2); }
+  .menu-item span:first-child { font-size:19px; width:26px; text-align:center; }
+  .nav-badge { position:static; margin-inline-start:auto; }
+  .sheet-overlay { position:fixed; inset:0; background:rgba(0,0,0,.5); z-index:60; opacity:0;
+    pointer-events:none; transition:opacity .25s; }
+  .sheet-overlay.show { opacity:1; pointer-events:auto; }
+  .sheet { position:absolute; right:0; left:0; bottom:0; background:var(--card); border-radius:26px 26px 0 0;
+    padding:10px 14px calc(16px + env(safe-area-inset-bottom)); transform:translateY(105%); transition:transform .28s ease;
+    max-width:640px; margin:0 auto; }
+  .sheet-overlay.show .sheet { transform:translateY(0); }
+  .sheet-grip { width:44px; height:5px; border-radius:99px; background:var(--border); margin:2px auto 12px; }
+  .sheet-item { display:flex; align-items:center; gap:14px; width:100%; background:none; border:none; color:var(--text);
+    font-family:inherit; font-size:16px; font-weight:600; padding:15px 10px; border-radius:16px; cursor:pointer; text-align:right; }
+  .sheet-item:active { background:var(--card-2); }
+  .sheet-item span { font-size:21px; width:30px; text-align:center; }
+  .modal-card { border-radius:24px; }
+  .agent-card, .conn-card, .task-item, .template-item { border-radius:18px; padding:15px; }
 </style>
 </head>
 <body>
-
 <header>
-  <div class="agent-badge" onclick="switchTab('settings')">
-    <div class="agent-icon" id="hdrIcon">🧠</div>
-    <div class="agent-title">
-      <h1 id="hdrName">وكيل التخطيط الاستراتيجي</h1>
-      <span id="hdrStatus">جاهز للتنفيذ • اضغط للتبديل</span>
-    </div>
-  </div>
-  <div class="header-actions">
-    <button class="icon-btn" onclick="openConversations()" title="المحادثات">☰</button>
-    <button class="icon-btn" onclick="shareSession()">مشاركة 📤</button>
-    <button class="icon-btn" onclick="newConversation()">جديد ➕</button>
-  </div>
+  <button class="round-btn" onclick="openConversations()" aria-label="القائمة">☰</button>
+  <button class="agent-badge" onclick="switchTab('agents')" title="تبديل الوكيل">
+    <span class="agent-icon" id="hdrIcon">🧠</span>
+    <span class="agent-title">
+      <span class="agent-name" id="hdrName">الوكيل</span>
+      <span class="agent-sub" id="hdrStatus">جاهز</span>
+    </span>
+    <span class="agent-chev">⌄</span>
+  </button>
+  <button class="round-btn" onclick="newConversation()" aria-label="محادثة جديدة">✏️</button>
 </header>
-
 <main id="mainScroll">
   <section id="view-chat" class="view active">
-    <div id="chatList" style="display:flex; flex-direction:column; gap:12px;"></div>
+    <div id="chatList" class="chat-list"></div>
   </section>
-
-  <section id="view-tasks" class="view">
-    <div class="section-card">
-      <div class="section-header">
-        <h3>📋 خطة المهام الفرعية</h3>
-        <button class="icon-btn primary" id="runAllBtn" onclick="runAllTasks()">تنفيذ المتبقي ⚡</button>
-      </div>
-      <div style="display:flex; gap:6px; margin-bottom:12px;">
-        <input id="newTaskInput" class="text-input" placeholder="أضف مهمة فرعية يدوياً..." />
-        <button class="icon-btn primary" onclick="addManualTask()">إضافة</button>
-      </div>
-      <div id="tasksContainer"></div>
-    </div>
-  </section>
-
-  <section id="view-memory" class="view">
-    <div class="section-card">
-      <div class="section-header">
-        <h3>🗂️ ذاكرة العمل النشطة</h3>
-      </div>
-      <p style="font-size:12px; color:var(--muted); margin-bottom:10px;">
-        يتم تزويد الوكيل تلقائياً بجميع العناصر المحفوظة هنا في كل استجابة للحفاظ على سياق المشروع.
-      </p>
-      <div style="display:flex; gap:6px; margin-bottom:12px;">
-        <input id="newMemInput" class="text-input" placeholder="أضف معلومة أو قيداً للذاكرة..." />
-        <button class="icon-btn primary" onclick="addMemoryItem()">حفظ</button>
-      </div>
-      <div id="memoryContainer"></div>
-    </div>
-  </section>
-
-  <section id="view-settings" class="view">
-    <div class="section-card">
-      <h3>🖥️ السيرفر (ربط جميع مزودي الذكاء الاصطناعي)</h3>
-      <p style="font-size:12.5px; color:var(--muted); line-height:1.7; margin-top:6px;">
-        إن ضبطت رابط السيرفر عمل الإرسال الفردي وفريق الوكلاء عبره بالمزود المختار
-        (Gemini، OpenAI، Claude، DeepSeek، Groq، OpenRouter، xAI، Mistral، Together، Ollama)
-        دون حاجة لمفتاح Gemini على الهاتف. وإن تركته فارغاً عمل التطبيق مباشرة بمفتاح Gemini أدناه.
-      </p>
-      <label class="field-label">رابط السيرفر</label>
-      <input id="serverUrlInput" class="text-input" dir="ltr" style="text-align:left;" placeholder="https://your-server.example.com" />
-      <label class="field-label">مفتاح السيرفر (SERVER_API_KEY)</label>
-      <input id="serverKeyInput" type="password" class="text-input" dir="ltr" style="text-align:left;" placeholder="مفتاح حماية السيرفر" />
-      <label class="field-label">مزود الذكاء الاصطناعي</label>
-      <select id="providerSelect" class="text-input">
-        <option value="">تلقائي (أول مزود مهيأ على السيرفر)</option>
-        <option value="gemini">Google Gemini</option>
-        <option value="openai">OpenAI</option>
-        <option value="anthropic">Anthropic Claude</option>
-        <option value="deepseek">DeepSeek</option>
-        <option value="groq">Groq</option>
-        <option value="openrouter">OpenRouter</option>
-        <option value="xai">xAI Grok</option>
-        <option value="mistral">Mistral</option>
-        <option value="together">Together AI</option>
-        <option value="ollama">Ollama (محلي)</option>
-      </select>
-      <div style="display:flex; gap:8px; margin-top:10px;">
-        <button class="icon-btn" style="flex:1; justify-content:center; padding:10px;" onclick="testServerConnection()">اختبار الاتصال 🔌</button>
-        <button class="icon-btn primary" style="flex:1; justify-content:center; padding:10px;" onclick="saveServerConfig()">حفظ إعدادات السيرفر ✅</button>
-      </div>
-      <div id="serverStatus" style="font-size:12.5px; margin-top:10px; line-height:1.8; color:var(--muted);"></div>
-    </div>
-
-    <div class="section-card">
-      <h3>👤 الحساب والتخزين السحابي</h3>
-      <div id="accountContainer"></div>
-    </div>
-
-    <div class="section-card">
-      <h3>🔑 إعداد مفتاح Gemini API (الوضع المباشر دون سيرفر)</h3>
-      <label class="field-label">مفتاح Google AI Studio (يُحفظ محلياً على جهازك فقط)</label>
-      <input id="apiKeyInput" type="password" class="text-input" placeholder="AIzaSy..." />
-      <label class="field-label">النموذج</label>
-      <select id="modelSelect" class="text-input">
-        <option value="gemini-2.5-flash">Gemini 2.5 Flash (سريع ومتوازن)</option>
-        <option value="gemini-2.5-pro">Gemini 2.5 Pro (استدلال عميق)</option>
-      </select>
-      <button class="icon-btn primary" style="margin-top:10px; width:100%; justify-content:center; padding:10px;" onclick="saveConfig()">حفظ الإعدادات ✅</button>
-    </div>
-
-    <div class="section-card">
+  <section id="view-agents" class="view"><div class="panel-bar"><button class="back-btn" onclick="switchTab('chat')" aria-label="رجوع">‹</button><h2>الوكلاء</h2></div><div class="section-card">
       <div class="section-header">
         <h3>👥 فريق الوكلاء</h3>
         <button class="team-btn" id="teamToggleSettings" onclick="toggleTeamMode()">إيقاف</button>
       </div>
-      <p style="font-size:12.5px; color:var(--muted); line-height:1.7;">
-        عند التفعيل يعمل جميع الوكلاء (الافتراضيون والمخصصون) معاً على هدفك بالتتابع:
-        كل وكيل يرى الهدف ومخرجات من سبقه وذاكرة العمل، ثم تصلك خلاصة موحدة للفريق.
-        يمكنك التفعيل أيضاً من زر «👥 الفريق» بجانب مربع الإرسال.
-      </p>
+      <p class="hint">عند التفعيل يعمل جميع الوكلاء معاً على هدفك ثم تصلك خلاصة واحدة.</p>
       <div id="teamMembers" style="font-size:12.5px; margin-top:8px; line-height:1.9;"></div>
-    </div>
-
-    <div class="section-card">
+    </div><div class="section-card">
       <div class="section-header">
         <h3>🤖 اختيار الوكيل المتخصص</h3>
       </div>
       <div id="agentsContainer"></div>
-    </div>
-
-    <div class="section-card">
-      <h3>🎛️ إعدادات التوليد</h3>
-      <label class="field-label">نموذج Gemini</label>
-      <select id="genModelSelect" class="text-input" onchange="saveGeneration()">
-        <option value="gemini-2.5-flash">Gemini 2.5 Flash (سريع ومتوازن)</option>
-        <option value="gemini-2.5-pro">Gemini 2.5 Pro (استدلال عميق)</option>
-        <option value="gemini-2.5-flash-lite">Gemini 2.5 Flash-Lite (الأسرع)</option>
-        <option value="gemini-2.0-flash">Gemini 2.0 Flash</option>
-      </select>
-      <label class="field-label">الإبداع (Temperature): <span id="tempValue">0.7</span></label>
-      <input type="range" id="tempRange" min="0" max="2" step="0.1" value="0.7" oninput="saveGeneration()" />
-      <label class="field-label">طول الرد</label>
-      <select id="lengthSelect" class="text-input" onchange="saveGeneration()">
-        <option value="800">قصير</option>
-        <option value="2048">متوسط</option>
-        <option value="4096">طويل</option>
-        <option value="8192">مفصّل جداً</option>
-      </select>
-      <p style="font-size:11.5px;color:var(--muted);margin-top:6px;">النموذج يُرسل مع طلبات Gemini عبر السيرفر أو الوضع المباشر، وتُحفظ الإعدادات وتُزامَن.</p>
-    </div>
-
-    <div class="section-card">
-      <h3>🎨 المظهر والصوت والإحصائيات</h3>
-      <div style="display:flex;gap:8px;margin-top:8px;">
-        <button class="icon-btn" style="flex:1;justify-content:center;padding:10px;" onclick="setTheme('dark')">🌙 داكن</button>
-        <button class="icon-btn" style="flex:1;justify-content:center;padding:10px;" onclick="setTheme('light')">☀️ فاتح</button>
-      </div>
-      <label class="field-label">حجم خط المحادثة: <span id="fontValue">100%</span></label>
-      <input type="range" id="fontRange" min="0.85" max="1.35" step="0.05" value="1" oninput="saveFontScale()" />
-      <label style="display:flex;align-items:center;gap:8px;margin-top:10px;font-size:13px;cursor:pointer;">
-        <input type="checkbox" id="autoTtsToggle" onchange="toggleAutoTts(this.checked)" />
-        🔊 قراءة ردود الوكيل صوتياً تلقائياً
-      </label>
-      <div id="statsBox" style="font-size:13px;line-height:2;margin-top:10px;color:var(--muted);"></div>
-    </div>
-
-    <div class="section-card">
+    </div><div class="section-card">
       <h3>➕ إنشاء وكيل مخصص</h3>
       <label class="field-label">اسم الوكيل</label>
       <input id="customAgentName" class="text-input" placeholder="مثال: وكيل التحليل المالي" />
       <label class="field-label">الأيقونة (إيموجي)</label>
       <input id="customAgentIcon" class="text-input" value="🚀" />
-      <label class="field-label">تعليمات النظام (System Prompt)</label>
+      <label class="field-label">تعليمات الوكيل</label>
       <textarea id="customAgentPrompt" class="text-input" rows="3" placeholder="حدد دور الوكيل وأسلوب عمله..."></textarea>
       <button class="icon-btn primary" style="margin-top:10px; width:100%; justify-content:center; padding:10px;" onclick="createCustomAgent()">إضافة وتفعيل الوكيل</button>
-    </div>
-  </section>
-  <section id="view-connectors" class="view">
+    </div></section>
+  <section id="view-connectors" class="view"><div class="panel-bar"><button class="back-btn" onclick="switchTab('chat')" aria-label="رجوع">‹</button><h2>الموصلات</h2></div>
     <div class="section-card">
       <h3>🔌 الموصلات</h3>
-      <p style="font-size:12.5px;color:var(--muted);line-height:1.8;margin-top:6px;">
-        اربط خدماتك الخارجية (GitHub، Notion، Telegram، Webhooks، الطقس، REST) ونفّذ إجراءات سريعة
-        وأدرج نتائجها في المحادثة لتحليلها. تُنفَّذ الطلبات عبر سيرفرك بحماية أمنية.
-        <strong>بيانات اعتماد الموصلات تُحفظ على هذا الجهاز فقط ولا تُزامَن سحابياً أبداً.</strong>
-      </p>
+      <p class="hint">اربط خدماتك واجلب منها بيانات لتحليلها في المحادثة. <strong>بيانات الدخول تبقى على جهازك فقط.</strong></p>
       <label class="field-label">إضافة موصل من قالب</label>
       <div style="display:flex;gap:6px;">
         <select id="connectorTemplate" class="text-input" style="flex:1;">
@@ -609,73 +558,163 @@
     </div>
     <div id="connectorsContainer"></div>
   </section>
+  <section id="view-tasks" class="view"><div class="panel-bar"><button class="back-btn" onclick="switchTab('chat')" aria-label="رجوع">‹</button><h2>المهام</h2></div>
+    <div class="section-card">
+      <div class="section-header">
+        <h3>📋 مهامي</h3>
+        <button class="icon-btn primary" id="runAllBtn" onclick="runAllTasks()">تنفيذ المتبقي ⚡</button>
+      </div>
+      <div style="display:flex; gap:6px; margin-bottom:12px;">
+        <input id="newTaskInput" class="text-input" placeholder="أضف مهمة فرعية يدوياً..." />
+        <button class="icon-btn primary" onclick="addManualTask()">إضافة</button>
+      </div>
+      <div id="tasksContainer"></div>
+    </div>
+  </section>
+  <section id="view-memory" class="view"><div class="panel-bar"><button class="back-btn" onclick="switchTab('chat')" aria-label="رجوع">‹</button><h2>الذاكرة</h2></div>
+    <div class="section-card">
+      <div class="section-header">
+        <h3>🧠 ما يتذكره الوكيل</h3>
+      </div>
+      <p class="hint">معلومات يحفظها الوكيل ويستخدمها في كل رد.</p>
+      <div style="display:flex; gap:6px; margin-bottom:12px;">
+        <input id="newMemInput" class="text-input" placeholder="أضف معلومة أو قيداً للذاكرة..." />
+        <button class="icon-btn primary" onclick="addMemoryItem()">حفظ</button>
+      </div>
+      <div id="memoryContainer"></div>
+    </div>
+  </section>
+  <section id="view-account" class="view"><div class="panel-bar"><button class="back-btn" onclick="switchTab('chat')" aria-label="رجوع">‹</button><h2>الحساب والمزامنة</h2></div><div class="section-card">
+      <h3>👤 الحساب والتخزين السحابي</h3>
+      <div id="accountContainer"></div>
+    </div></section>
+  <section id="view-settings" class="view"><div class="panel-bar"><button class="back-btn" onclick="switchTab('chat')" aria-label="رجوع">‹</button><h2>الإعدادات</h2></div><div class="section-card">
+      <h3>🎛️ إعدادات التوليد</h3>
+      <label class="field-label">نموذج Gemini</label>
+      <select id="genModelSelect" class="text-input" onchange="saveGeneration()">
+        <option value="gemini-2.5-flash">Gemini 2.5 Flash (سريع ومتوازن)</option>
+        <option value="gemini-2.5-pro">Gemini 2.5 Pro (استدلال عميق)</option>
+        <option value="gemini-2.5-flash-lite">Gemini 2.5 Flash-Lite (الأسرع)</option>
+        <option value="gemini-2.0-flash">Gemini 2.0 Flash</option>
+      </select>
+      <label class="field-label">الإبداع: <span id="tempValue">0.7</span></label>
+      <input type="range" id="tempRange" min="0" max="2" step="0.1" value="0.7" oninput="saveGeneration()" />
+      <label class="field-label">طول الرد</label>
+      <select id="lengthSelect" class="text-input" onchange="saveGeneration()">
+        <option value="800">قصير</option>
+        <option value="2048">متوسط</option>
+        <option value="4096">طويل</option>
+        <option value="8192">مفصّل جداً</option>
+      </select>
+      
+    </div><div class="section-card">
+      <h3>🎨 المظهر والصوت والإحصائيات</h3>
+      <div style="display:flex;gap:8px;margin-top:8px;">
+        <button class="icon-btn" style="flex:1;justify-content:center;padding:10px;" onclick="setTheme('dark')">🌙 داكن</button>
+        <button class="icon-btn" style="flex:1;justify-content:center;padding:10px;" onclick="setTheme('light')">☀️ فاتح</button>
+      </div>
+      <label class="field-label">حجم خط المحادثة: <span id="fontValue">100%</span></label>
+      <input type="range" id="fontRange" min="0.85" max="1.35" step="0.05" value="1" oninput="saveFontScale()" />
+      <label style="display:flex;align-items:center;gap:8px;margin-top:10px;font-size:13px;cursor:pointer;">
+        <input type="checkbox" id="autoTtsToggle" onchange="toggleAutoTts(this.checked)" />
+        🔊 قراءة ردود الوكيل صوتياً تلقائياً
+      </label>
+      <div id="statsBox" style="font-size:13px;line-height:2;margin-top:10px;color:var(--muted);"></div>
+    </div><div class="section-card">
+      <h3>🖥️ الاتصال بالسيرفر</h3>
+      <p class="hint">مُهيأ مسبقاً عادةً، لا تحتاج تغييره إلا عند الحاجة.</p>
+      <label class="field-label">رابط السيرفر</label>
+      <input id="serverUrlInput" class="text-input" dir="ltr" style="text-align:left;" placeholder="https://your-server.example.com" />
+      <label class="field-label">كلمة سر السيرفر</label>
+      <input id="serverKeyInput" type="password" class="text-input" dir="ltr" style="text-align:left;" placeholder="كلمة سر السيرفر" />
+      <label class="field-label">المزود</label>
+      <select id="providerSelect" class="text-input">
+        <option value="">تلقائي (الأفضل)</option>
+        <option value="gemini">Google Gemini</option>
+        <option value="openai">OpenAI</option>
+        <option value="anthropic">Anthropic Claude</option>
+        <option value="deepseek">DeepSeek</option>
+        <option value="groq">Groq</option>
+        <option value="openrouter">OpenRouter</option>
+        <option value="xai">xAI Grok</option>
+        <option value="mistral">Mistral</option>
+        <option value="together">Together AI</option>
+        <option value="ollama">Ollama (محلي)</option>
+      </select>
+      <div style="display:flex; gap:8px; margin-top:10px;">
+        <button class="icon-btn" style="flex:1; justify-content:center; padding:10px;" onclick="testServerConnection()">اختبار الاتصال 🔌</button>
+        <button class="icon-btn primary" style="flex:1; justify-content:center; padding:10px;" onclick="saveServerConfig()">حفظ ✅</button>
+      </div>
+      <div id="serverStatus" style="font-size:12.5px; margin-top:10px; line-height:1.8; color:var(--muted);"></div>
+    </div><div class="section-card">
+      <h3>🔑 مفتاح Gemini (بديل دون سيرفر)</h3>
+      <label class="field-label">المفتاح (يُحفظ على جهازك فقط)</label>
+      <input id="apiKeyInput" type="password" class="text-input" placeholder="AIzaSy..." />
+      <label class="field-label">النموذج</label>
+      <select id="modelSelect" class="text-input">
+        <option value="gemini-2.5-flash">Gemini 2.5 Flash (سريع ومتوازن)</option>
+        <option value="gemini-2.5-pro">Gemini 2.5 Pro (استدلال عميق)</option>
+      </select>
+      <button class="icon-btn primary" style="margin-top:10px; width:100%; justify-content:center; padding:10px;" onclick="saveConfig()">حفظ الإعدادات ✅</button>
+    </div></section>
 </main>
-
-<div class="toolbar" id="composerToolbar">
-  <button class="tool-btn" onclick="document.getElementById('fileInput').click()">📎 إرفاق</button>
-  <button class="tool-btn" id="imageModeBtn" onclick="toggleImageMode()">🎨 صورة</button>
-  <button class="tool-btn" id="webModeBtn" onclick="toggleWebMode()">🌐 بحث</button>
-  <button class="tool-btn" id="micBtn" onclick="startVoiceInput()">🎤 صوت</button>
-  <button class="tool-btn" onclick="toggleLinkPanel()">🔗 رابط</button>
-  <button class="tool-btn" onclick="openTemplates()">📚 قوالب</button>
+<div class="composer-wrap" id="composerToolbar">
+  <div class="attach-strip" id="attachStrip"></div>
+  <div class="link-panel" id="linkPanel">
+    <input id="linkInput" class="text-input" dir="ltr" style="text-align:left;" placeholder="https://example.com/article" />
+    <button class="icon-btn primary" onclick="readLinkAndSummarize()">اقرأ ولخّص</button>
+  </div>
+  <div class="mode-chips">
+    <button class="tool-btn" id="webModeBtn" onclick="toggleWebMode()">🌐 بحث</button>
+    <button class="tool-btn" id="teamToggleComposer" onclick="toggleTeamMode()">👥 الفريق</button>
+    <button class="tool-btn" id="imageModeBtn" onclick="toggleImageMode()">🎨 صورة</button>
+  </div>
+  <div class="composer" id="composerBar">
+    <button class="round-btn plus-btn" onclick="openPlusMenu()" aria-label="إضافة">＋</button>
+    <textarea id="promptInput" rows="1" placeholder="اكتب رسالتك..."></textarea>
+    <button class="round-btn" id="micBtn" onclick="startVoiceInput()" aria-label="إدخال صوتي">🎤</button>
+    <button class="send-btn" id="sendBtn" onclick="handleSend()" aria-label="إرسال">↑</button>
+  </div>
   <input type="file" id="fileInput" accept="image/*,.txt,.md,.csv,.json,.log" multiple style="display:none;" onchange="handleFiles(this.files); this.value='';" />
 </div>
-<div class="attach-strip" id="attachStrip"></div>
-<div class="link-panel" id="linkPanel">
-  <input id="linkInput" class="text-input" dir="ltr" style="text-align:left;" placeholder="https://example.com/article" />
-  <button class="icon-btn primary" onclick="readLinkAndSummarize()">اقرأ ولخّص</button>
-</div>
-<div class="composer" id="composerBar">
-  <button class="team-btn" id="teamToggleComposer" onclick="toggleTeamMode()" title="وضع فريق الوكلاء">👥 الفريق</button>
-  <textarea id="promptInput" rows="1" placeholder="اكتب هدفك أو مهمتك للوكيل..."></textarea>
-  <button class="send-btn" id="sendBtn" onclick="handleSend()">إرسال</button>
-</div>
 
+<div class="sheet-overlay" id="plusOverlay" onclick="if(event.target===this)closePlusMenu()">
+  <div class="sheet">
+    <div class="sheet-grip"></div>
+    <button class="sheet-item" onclick="closePlusMenu();document.getElementById('fileInput').click()"><span>🖼️</span> إرفاق صورة أو ملف</button>
+    <button class="sheet-item" onclick="closePlusMenu();toggleImageMode()"><span>🎨</span> توليد صورة</button>
+    <button class="sheet-item" onclick="closePlusMenu();toggleLinkPanel()"><span>🔗</span> قراءة رابط وتلخيصه</button>
+    <button class="sheet-item" onclick="closePlusMenu();openTemplates()"><span>📚</span> قوالب جاهزة</button>
+    <button class="sheet-item" onclick="closePlusMenu();shareSession()"><span>📤</span> مشاركة المحادثة</button>
+  </div>
+</div>
 <div class="drawer-overlay" id="convOverlay" onclick="if(event.target===this)closeConversations()">
   <div class="drawer">
-    <div style="display:flex;justify-content:space-between;align-items:center;">
-      <h3>💬 محادثاتي</h3>
-      <button class="icon-btn primary" onclick="newConversation();closeConversations();">➕ جديدة</button>
+    <div class="drawer-head">
+      <h3>محادثاتي</h3>
+      <button class="icon-btn primary" onclick="newConversation();closeConversations();">✏️ جديدة</button>
     </div>
     <input id="convSearch" class="text-input" placeholder="🔍 ابحث في المحادثات..." oninput="renderConversations()" />
-    <div id="convList" style="display:flex;flex-direction:column;gap:8px;"></div>
-    <button class="icon-btn" onclick="closeConversations()">إغلاق</button>
+    <div id="convList" class="conv-list"></div>
+    <div class="drawer-menu">
+      <button class="menu-item" onclick="openPanel('agents')"><span>🤖</span> الوكلاء</button>
+      <button class="menu-item" onclick="openPanel('connectors')"><span>🔌</span> الموصلات</button>
+      <button class="menu-item" onclick="openPanel('tasks')"><span>📋</span> المهام <span class="nav-badge" id="tasksBadge" style="display:none;">0</span></button>
+      <button class="menu-item" onclick="openPanel('memory')"><span>🧠</span> الذاكرة</button>
+      <button class="menu-item" onclick="openPanel('account')"><span>👤</span> الحساب والمزامنة</button>
+      <button class="menu-item" onclick="openPanel('settings')"><span>⚙️</span> الإعدادات</button>
+    </div>
   </div>
 </div>
 <div class="drawer-overlay" id="templatesOverlay" onclick="if(event.target===this)closeTemplates()">
   <div class="modal-card">
     <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:12px;">
-      <h3>📚 مكتبة القوالب الجاهزة</h3>
+      <h3>📚 قوالب جاهزة</h3>
       <button class="icon-btn" onclick="closeTemplates()">إغلاق</button>
     </div>
     <div id="templatesList"></div>
   </div>
 </div>
-
-<nav class="bottom-nav">
-  <button class="nav-item active" id="tab-chat" onclick="switchTab('chat')">
-    <span style="font-size:18px;">💬</span>
-    <span>المحادثة</span>
-  </button>
-  <button class="nav-item" id="tab-tasks" onclick="switchTab('tasks')">
-    <span style="font-size:18px;">⚡</span>
-    <span>المهام</span>
-    <span class="nav-badge" id="tasksBadge" style="display:none;">0</span>
-  </button>
-  <button class="nav-item" id="tab-memory" onclick="switchTab('memory')">
-    <span style="font-size:18px;">🧠</span>
-    <span>الذاكرة</span>
-  </button>
-  <button class="nav-item" id="tab-connectors" onclick="switchTab('connectors')">
-    <span style="font-size:18px;">🔌</span>
-    <span>الموصلات</span>
-  </button>
-  <button class="nav-item" id="tab-settings" onclick="switchTab('settings')">
-    <span style="font-size:18px;">⚙️</span>
-    <span>الوكلاء</span>
-  </button>
-</nav>
-
 <script>
 const DEFAULT_AGENTS = [
   {
@@ -823,6 +862,12 @@ function copyText(txt) {
 }
 
 window.handleAndroidBack = function() {
+  const plus = document.getElementById('plusOverlay');
+  if (plus && plus.classList.contains('show')) { closePlusMenu(); return true; }
+  const conv = document.getElementById('convOverlay');
+  if (conv && conv.classList.contains('show')) { closeConversations(); return true; }
+  const tpl = document.getElementById('templatesOverlay');
+  if (tpl && tpl.classList.contains('show')) { closeTemplates(); return true; }
   if (state.currentTab !== 'chat') {
     switchTab('chat');
     return true;
@@ -830,12 +875,17 @@ window.handleAndroidBack = function() {
   return false;
 };
 
+function openPanel(tab) {
+  closeConversations();
+  switchTab(tab);
+}
+function openPlusMenu() { document.getElementById('plusOverlay').classList.add('show'); }
+function closePlusMenu() { document.getElementById('plusOverlay').classList.remove('show'); }
+
 function switchTab(tab) {
   state.currentTab = tab;
   document.querySelectorAll('.view').forEach(v => v.classList.remove('active'));
   document.getElementById('view-' + tab).classList.add('active');
-  document.querySelectorAll('.nav-item').forEach(b => b.classList.remove('active'));
-  document.getElementById('tab-' + tab).classList.add('active');
   document.getElementById('composerBar').classList.toggle('hidden', tab !== 'chat');
   document.getElementById('composerToolbar').classList.toggle('hidden', tab !== 'chat');
   if (tab !== 'chat') {
@@ -934,13 +984,9 @@ function renderAll() {
   document.getElementById('hdrIcon').textContent = state.teamMode ? '👥' : agent.icon;
   document.getElementById('hdrName').textContent = state.teamMode ? 'فريق الوكلاء' : agent.name;
   const connected = Boolean(state.serverUrl || state.apiKey);
-  document.getElementById('hdrStatus').textContent = connected
-    ? (state.busy
-        ? (state.teamMode ? 'الفريق يعمل الآن بالتتابع...' : 'يفكر وينفذ الآن...')
-        : (state.serverUrl
-            ? 'متصل بالسيرفر 🖥️' + (state.provider ? ' • ' + state.provider : ' • مزود تلقائي')
-            : (state.teamMode ? state.agents.length + ' وكلاء مرتبطين • اضغط للإعدادات' : 'متصل • اضغط لتبديل الوكيل')))
-    : '⚠️ اضغط هنا لربط السيرفر أو إدخال مفتاح Gemini';
+  document.getElementById('hdrStatus').textContent = state.busy
+    ? 'يفكر الآن...'
+    : (connected ? 'جاهز • اضغط لتبديل الوكيل' : 'اضغط للإعداد');
 
   const teamBtnC = document.getElementById('teamToggleComposer');
   teamBtnC.classList.toggle('on', state.teamMode);
@@ -956,9 +1002,9 @@ function renderAll() {
   if (teamMembers) {
     teamMembers.innerHTML = state.agents.map(a => escapeHtml(a.icon + ' ' + a.name)).join('<br/>');
   }
-  document.getElementById('promptInput').placeholder = state.teamMode
-    ? 'اكتب هدفك وسيعمل عليه جميع الوكلاء معاً...'
-    : 'اكتب هدفك أو مهمتك للوكيل...';
+  document.getElementById('promptInput').placeholder = state.imageMode
+    ? 'صِف الصورة التي تريدها...'
+    : (state.teamMode ? 'اكتب هدفك للفريق...' : 'اكتب رسالتك...');
 
   document.body.classList.toggle('light', state.theme === 'light');
   document.documentElement.style.setProperty('--font-scale', state.fontScale);
@@ -1001,13 +1047,14 @@ function renderAll() {
   if (state.messages.length === 0) {
     chatList.innerHTML = `
       <div class="empty-state">
-        <div style="font-size:38px;">${agent.icon}</div>
-        <h2>مرحباً بك في ${escapeHtml(agent.name)}</h2>
-        <p>${(state.serverUrl || state.apiKey) ? 'اكتب هدفك وسيقوم الوكيل ببناء خطة التفكير واستخراج المهام الفرعية وتنفيذها.' : 'للبدء، افتح تبويب الوكلاء (⚙️) واربط السيرفر، أو أدخل مفتاح Gemini API المجاني من Google AI Studio.'}</p>
-        <div class="quick-chips">
-          <button class="chip" onclick="quickPrompt('ضع خطة إطلاق تطبيق ناشئ خلال 30 يوماً مع مهام عملية')">🚀 خطة إطلاق مشروع</button>
-          <button class="chip" onclick="quickPrompt('صمم هيكلية قاعدة بيانات وتطبيق متجر إلكتروني حديث')">💻 معمارية برمجية</button>
-          <button class="chip" onclick="quickPrompt('اكتب حملة تسويقية إبداعية لمنتج تقني جديد')">✍️ حملة تسويقية</button>
+        <div style="font-size:44px;">${agent.icon}</div>
+        <h2>مرحباً يا ابوتميم 👋</h2>
+        <p>${(state.serverUrl || state.apiKey) ? 'كيف أقدر أساعدك اليوم؟' : 'اضغط اسم الوكيل بالأعلى لإكمال الإعداد أولاً.'}</p>
+        <div class="suggest-grid">
+          <button class="suggest-card" onclick="quickPrompt('ضع خطة عملية لإطلاق مشروع جديد خلال 30 يوماً')"><span>🚀</span>خطة مشروع<small>خطوات عملية لأي فكرة</small></button>
+          <button class="suggest-card" onclick="quickPrompt('اكتب منشوراً تسويقياً جذاباً لمحل هواتف ذكية في عدن')"><span>📣</span>تسويق للمحل<small>منشورات وأفكار ترويجية</small></button>
+          <button class="suggest-card" onclick="quickPrompt('اشرح لي ببساطة كيف يعمل الذكاء الاصطناعي التوليدي')"><span>💡</span>اشرح لي<small>تبسيط أي موضوع</small></button>
+          <button class="suggest-card" onclick="openTemplates()"><span>📚</span>قوالب جاهزة<small>مهام جاهزة بضغطة واحدة</small></button>
         </div>
       </div>`;
   } else {
@@ -1640,7 +1687,7 @@ function setBusy(busy) {
 async function callGeminiAgent(userText, callOpts) {
   callOpts = callOpts || {};
   if (!state.serverUrl && !state.apiKey) {
-    toast('اربط السيرفر أو أدخل مفتاح Gemini API أولاً');
+    toast('أكمل الإعداد أولاً من قسم الإعدادات');
     switchTab('settings');
     return;
   }
@@ -1689,7 +1736,7 @@ async function callGeminiAgent(userText, callOpts) {
 // وضع فريق الوكلاء: جميع الوكلاء بالتتابع على نفس الهدف ثم خلاصة موحدة
 async function runTeam(goal) {
   if (!state.serverUrl && !state.apiKey) {
-    toast('اربط السيرفر أو أدخل مفتاح Gemini API أولاً');
+    toast('أكمل الإعداد أولاً من قسم الإعدادات');
     switchTab('settings');
     return;
   }
@@ -2065,7 +2112,7 @@ function toggleLinkPanel() {
 }
 async function generateImage(promptText) {
   if (!state.serverUrl) {
-    toast('توليد الصور يحتاج السيرفر، اربطه من تبويب الوكلاء');
+    toast('توليد الصور يحتاج الاتصال بالسيرفر من الإعدادات');
     switchTab('settings');
     return;
   }
@@ -2109,7 +2156,7 @@ async function readLinkAndSummarize() {
   const url = input.value.trim();
   if (!url) return toast('الصق الرابط أولاً');
   if (!state.serverUrl) {
-    toast('قراءة الروابط تحتاج السيرفر، اربطه من تبويب الوكلاء');
+    toast('قراءة الروابط تحتاج الاتصال بالسيرفر من الإعدادات');
     return switchTab('settings');
   }
   input.value = '';

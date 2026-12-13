@@ -1,0 +1,902 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+<title>مساحة عمل الوكيل الذكي</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;600;700;800&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --bg: #0B0F19;
+    --card: #131A2A;
+    --card-2: #1B2438;
+    --border: rgba(148, 163, 184, 0.14);
+    --accent: #38BDF8;
+    --accent-2: #818CF8;
+    --success: #34D399;
+    --danger: #F87171;
+    --text: #F8FAFC;
+    --muted: #94A3B8;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; }
+  body {
+    font-family: 'Cairo', system-ui, -apple-system, sans-serif;
+    background: var(--bg);
+    color: var(--text);
+    height: 100dvh;
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+  }
+  header {
+    background: rgba(19, 26, 42, 0.92);
+    border-bottom: 1px solid var(--border);
+    padding: 12px 16px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    z-index: 20;
+  }
+  .agent-badge {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    cursor: pointer;
+  }
+  .agent-icon {
+    width: 38px; height: 38px;
+    border-radius: 12px;
+    background: linear-gradient(135deg, rgba(56,189,248,0.2), rgba(129,140,248,0.25));
+    border: 1px solid rgba(56,189,248,0.35);
+    display: flex; align-items: center; justify-content: center;
+    font-size: 19px;
+  }
+  .agent-title h1 { font-size: 15px; font-weight: 700; line-height: 1.2; }
+  .agent-title span { font-size: 11px; color: var(--accent); }
+  .header-actions { display: flex; gap: 8px; }
+  .icon-btn {
+    background: var(--card-2);
+    border: 1px solid var(--border);
+    color: var(--text);
+    border-radius: 10px;
+    padding: 7px 11px;
+    font-family: inherit;
+    font-size: 12px;
+    font-weight: 600;
+    cursor: pointer;
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+  }
+  .icon-btn.primary {
+    background: linear-gradient(135deg, #0284C7, #4F46E5);
+    border-color: transparent;
+  }
+  main {
+    flex: 1;
+    overflow-y: auto;
+    padding: 14px;
+    scroll-behavior: smooth;
+  }
+  .view { display: none; flex-direction: column; gap: 12px; }
+  .view.active { display: flex; }
+
+  .empty-state {
+    text-align: center;
+    padding: 36px 18px;
+    background: var(--card);
+    border: 1px dashed var(--border);
+    border-radius: 18px;
+    margin-top: 12px;
+  }
+  .empty-state h2 { font-size: 17px; margin: 10px 0 6px; }
+  .empty-state p { font-size: 13px; color: var(--muted); line-height: 1.6; }
+  .quick-chips { display: flex; flex-wrap: wrap; gap: 8px; justify-content: center; margin-top: 16px; }
+  .chip {
+    background: var(--card-2);
+    border: 1px solid var(--border);
+    color: var(--text);
+    padding: 7px 12px;
+    border-radius: 999px;
+    font-size: 12px;
+    cursor: pointer;
+    font-family: inherit;
+  }
+
+  .msg {
+    max-width: 92%;
+    padding: 12px 14px;
+    border-radius: 16px;
+    font-size: 14px;
+    line-height: 1.7;
+    word-wrap: break-word;
+  }
+  .msg.user {
+    align-self: flex-start;
+    background: linear-gradient(135deg, #0369A1, #4338CA);
+    border-bottom-right-radius: 4px;
+  }
+  .msg.assistant {
+    align-self: flex-end;
+    width: 100%;
+    max-width: 100%;
+    background: var(--card);
+    border: 1px solid var(--border);
+    border-bottom-left-radius: 4px;
+  }
+  .thought-box {
+    background: rgba(129, 140, 248, 0.08);
+    border: 1px solid rgba(129, 140, 248, 0.25);
+    border-radius: 10px;
+    padding: 8px 11px;
+    margin-bottom: 10px;
+    font-size: 12.5px;
+    color: #C7D2FE;
+  }
+  .thought-box summary {
+    cursor: pointer;
+    font-weight: 700;
+    color: var(--accent-2);
+  }
+  .msg-actions {
+    display: flex;
+    gap: 8px;
+    margin-top: 10px;
+    padding-top: 8px;
+    border-top: 1px solid var(--border);
+    flex-wrap: wrap;
+  }
+  .mini-btn {
+    background: var(--card-2);
+    border: 1px solid var(--border);
+    color: var(--muted);
+    padding: 4px 10px;
+    border-radius: 8px;
+    font-size: 11.5px;
+    font-family: inherit;
+    cursor: pointer;
+  }
+  pre {
+    background: #070A12;
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    padding: 10px;
+    overflow-x: auto;
+    direction: ltr;
+    text-align: left;
+    margin: 8px 0;
+    font-size: 12.5px;
+  }
+  code { font-family: monospace; }
+  .sources-box {
+    margin-top: 10px;
+    padding: 8px 10px;
+    background: rgba(56, 189, 248, 0.07);
+    border-radius: 10px;
+    font-size: 12px;
+  }
+  .sources-box a {
+    color: var(--accent);
+    display: block;
+    text-decoration: none;
+    margin-top: 4px;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .composer {
+    background: var(--card);
+    border-top: 1px solid var(--border);
+    padding: 10px 12px;
+    display: flex;
+    gap: 8px;
+    align-items: flex-end;
+  }
+  .composer.hidden { display: none; }
+  .composer textarea {
+    flex: 1;
+    background: var(--bg);
+    border: 1px solid var(--border);
+    color: var(--text);
+    border-radius: 14px;
+    padding: 10px 12px;
+    font-family: inherit;
+    font-size: 14px;
+    resize: none;
+    max-height: 110px;
+    min-height: 44px;
+    outline: none;
+  }
+  .composer textarea:focus { border-color: var(--accent); }
+  .send-btn {
+    background: linear-gradient(135deg, #0284C7, #4F46E5);
+    color: white;
+    border: none;
+    border-radius: 14px;
+    height: 44px;
+    padding: 0 16px;
+    font-family: inherit;
+    font-weight: 700;
+    font-size: 13.5px;
+    cursor: pointer;
+  }
+  .send-btn:disabled { opacity: 0.5; }
+
+  .section-card {
+    background: var(--card);
+    border: 1px solid var(--border);
+    border-radius: 16px;
+    padding: 14px;
+  }
+  .section-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    margin-bottom: 10px;
+  }
+  .section-header h3 { font-size: 15px; }
+  .task-item {
+    background: var(--card-2);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    padding: 11px;
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    margin-bottom: 8px;
+  }
+  .task-item.done { opacity: 0.6; border-color: rgba(52, 211, 153, 0.35); }
+  .task-top { display: flex; justify-content: space-between; gap: 8px; align-items: flex-start; font-size: 13.5px; }
+  .status-pill {
+    font-size: 11px;
+    padding: 2px 8px;
+    border-radius: 999px;
+    background: rgba(56,189,248,0.15);
+    color: var(--accent);
+    white-space: nowrap;
+  }
+  .task-item.done .status-pill {
+    background: rgba(52,211,153,0.15);
+    color: var(--success);
+  }
+
+  .agent-card {
+    background: var(--card-2);
+    border: 1px solid var(--border);
+    border-radius: 14px;
+    padding: 12px;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 10px;
+    margin-bottom: 8px;
+    cursor: pointer;
+  }
+  .agent-card.selected {
+    border-color: var(--accent);
+    background: rgba(56, 189, 248, 0.09);
+  }
+
+  .field-label { display: block; font-size: 12.5px; color: var(--muted); margin: 10px 0 5px; }
+  .text-input {
+    width: 100%;
+    background: var(--bg);
+    border: 1px solid var(--border);
+    color: var(--text);
+    border-radius: 10px;
+    padding: 10px;
+    font-family: inherit;
+    font-size: 13.5px;
+  }
+
+  nav.bottom-nav {
+    background: rgba(19, 26, 42, 0.98);
+    border-top: 1px solid var(--border);
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+    padding: 6px 4px;
+  }
+  .nav-item {
+    background: none;
+    border: none;
+    color: var(--muted);
+    font-family: inherit;
+    font-size: 11.5px;
+    font-weight: 600;
+    padding: 6px 2px;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 3px;
+    cursor: pointer;
+    position: relative;
+  }
+  .nav-item.active { color: var(--accent); }
+  .nav-badge {
+    position: absolute;
+    top: 2px;
+    left: 26%;
+    background: #EF4444;
+    color: white;
+    font-size: 10px;
+    padding: 0 5px;
+    border-radius: 999px;
+  }
+</style>
+</head>
+<body>
+
+<header>
+  <div class="agent-badge" onclick="switchTab('settings')">
+    <div class="agent-icon" id="hdrIcon">🧠</div>
+    <div class="agent-title">
+      <h1 id="hdrName">وكيل التخطيط الاستراتيجي</h1>
+      <span id="hdrStatus">جاهز للتنفيذ • اضغط للتبديل</span>
+    </div>
+  </div>
+  <div class="header-actions">
+    <button class="icon-btn" onclick="shareSession()">مشاركة 📤</button>
+    <button class="icon-btn" onclick="clearChat()">جديد 🗑️</button>
+  </div>
+</header>
+
+<main id="mainScroll">
+  <section id="view-chat" class="view active">
+    <div id="chatList" style="display:flex; flex-direction:column; gap:12px;"></div>
+  </section>
+
+  <section id="view-tasks" class="view">
+    <div class="section-card">
+      <div class="section-header">
+        <h3>📋 خطة المهام الفرعية</h3>
+        <button class="icon-btn primary" id="runAllBtn" onclick="runAllTasks()">تنفيذ المتبقي ⚡</button>
+      </div>
+      <div style="display:flex; gap:6px; margin-bottom:12px;">
+        <input id="newTaskInput" class="text-input" placeholder="أضف مهمة فرعية يدوياً..." />
+        <button class="icon-btn primary" onclick="addManualTask()">إضافة</button>
+      </div>
+      <div id="tasksContainer"></div>
+    </div>
+  </section>
+
+  <section id="view-memory" class="view">
+    <div class="section-card">
+      <div class="section-header">
+        <h3>🗂️ ذاكرة العمل النشطة</h3>
+      </div>
+      <p style="font-size:12px; color:var(--muted); margin-bottom:10px;">
+        يتم تزويد الوكيل تلقائياً بجميع العناصر المحفوظة هنا في كل استجابة للحفاظ على سياق المشروع.
+      </p>
+      <div style="display:flex; gap:6px; margin-bottom:12px;">
+        <input id="newMemInput" class="text-input" placeholder="أضف معلومة أو قيداً للذاكرة..." />
+        <button class="icon-btn primary" onclick="addMemoryItem()">حفظ</button>
+      </div>
+      <div id="memoryContainer"></div>
+    </div>
+  </section>
+
+  <section id="view-settings" class="view">
+    <div class="section-card">
+      <h3>🔑 إعداد مفتاح Gemini API</h3>
+      <label class="field-label">مفتاح Google AI Studio (يُحفظ محلياً على جهازك فقط)</label>
+      <input id="apiKeyInput" type="password" class="text-input" placeholder="AIzaSy..." />
+      <label class="field-label">النموذج</label>
+      <select id="modelSelect" class="text-input">
+        <option value="gemini-2.5-flash">Gemini 2.5 Flash (سريع ومتوازن)</option>
+        <option value="gemini-2.5-pro">Gemini 2.5 Pro (استدلال عميق)</option>
+      </select>
+      <button class="icon-btn primary" style="margin-top:10px; width:100%; justify-content:center; padding:10px;" onclick="saveConfig()">حفظ الإعدادات ✅</button>
+    </div>
+
+    <div class="section-card">
+      <div class="section-header">
+        <h3>🤖 اختيار الوكيل المتخصص</h3>
+      </div>
+      <div id="agentsContainer"></div>
+    </div>
+
+    <div class="section-card">
+      <h3>➕ إنشاء وكيل مخصص</h3>
+      <label class="field-label">اسم الوكيل</label>
+      <input id="customAgentName" class="text-input" placeholder="مثال: وكيل التحليل المالي" />
+      <label class="field-label">الأيقونة (إيموجي)</label>
+      <input id="customAgentIcon" class="text-input" value="🚀" />
+      <label class="field-label">تعليمات النظام (System Prompt)</label>
+      <textarea id="customAgentPrompt" class="text-input" rows="3" placeholder="حدد دور الوكيل وأسلوب عمله..."></textarea>
+      <button class="icon-btn primary" style="margin-top:10px; width:100%; justify-content:center; padding:10px;" onclick="createCustomAgent()">إضافة وتفعيل الوكيل</button>
+    </div>
+  </section>
+</main>
+
+<div class="composer" id="composerBar">
+  <textarea id="promptInput" rows="1" placeholder="اكتب هدفك أو مهمتك للوكيل..."></textarea>
+  <button class="send-btn" id="sendBtn" onclick="handleSend()">إرسال</button>
+</div>
+
+<nav class="bottom-nav">
+  <button class="nav-item active" id="tab-chat" onclick="switchTab('chat')">
+    <span style="font-size:18px;">💬</span>
+    <span>المحادثة</span>
+  </button>
+  <button class="nav-item" id="tab-tasks" onclick="switchTab('tasks')">
+    <span style="font-size:18px;">⚡</span>
+    <span>المهام</span>
+    <span class="nav-badge" id="tasksBadge" style="display:none;">0</span>
+  </button>
+  <button class="nav-item" id="tab-memory" onclick="switchTab('memory')">
+    <span style="font-size:18px;">🧠</span>
+    <span>الذاكرة</span>
+  </button>
+  <button class="nav-item" id="tab-settings" onclick="switchTab('settings')">
+    <span style="font-size:18px;">⚙️</span>
+    <span>الوكلاء</span>
+  </button>
+</nav>
+
+<script>
+const DEFAULT_AGENTS = [
+  {
+    id: 'planner',
+    name: 'وكيل التخطيط الاستراتيجي',
+    icon: '🧠',
+    useSearch: false,
+    prompt: 'أنت وكيل تخطيط استراتيجي خبير. قم بتفكيك الأهداف المعقدة إلى خطط عملية ومراحل قابلة للتنفيذ بوضوح باللغة العربية.'
+  },
+  {
+    id: 'researcher',
+    name: 'وكيل البحث الحي',
+    icon: '🌐',
+    useSearch: true,
+    prompt: 'أنت وكيل بحث وتحقق معلوماتي مدعوم ببحث الويب. قدم إجابات دقيقة ومحدثة ومنظمة باللغة العربية.'
+  },
+  {
+    id: 'coder',
+    name: 'وكيل هندسة البرمجيات',
+    icon: '💻',
+    useSearch: false,
+    prompt: 'أنت مهندس برمجيات خبير. اكتب شيفرات برمجية نظيفة وقابلة للتشغيل مع شرح معماري واضح باللغة العربية.'
+  },
+  {
+    id: 'writer',
+    name: 'وكيل صناعة المحتوى',
+    icon: '✍️',
+    useSearch: false,
+    prompt: 'أنت خبير صياغة محتوى إبداعي وتسويقي باللغة العربية الفصحى المعاصرة والجذابة.'
+  }
+];
+
+let state = {
+  apiKey: localStorage.getItem('agent_api_key') || '',
+  model: localStorage.getItem('agent_model') || 'gemini-2.5-flash',
+  agents: JSON.parse(localStorage.getItem('agent_profiles') || 'null') || DEFAULT_AGENTS,
+  activeAgentId: localStorage.getItem('agent_active_id') || 'planner',
+  messages: JSON.parse(localStorage.getItem('agent_messages') || '[]'),
+  tasks: JSON.parse(localStorage.getItem('agent_tasks') || '[]'),
+  memory: JSON.parse(localStorage.getItem('agent_memory') || '[]'),
+  currentTab: 'chat',
+  busy: false
+};
+
+function persist() {
+  localStorage.setItem('agent_api_key', state.apiKey);
+  localStorage.setItem('agent_model', state.model);
+  localStorage.setItem('agent_profiles', JSON.stringify(state.agents));
+  localStorage.setItem('agent_active_id', state.activeAgentId);
+  localStorage.setItem('agent_messages', JSON.stringify(state.messages));
+  localStorage.setItem('agent_tasks', JSON.stringify(state.tasks));
+  localStorage.setItem('agent_memory', JSON.stringify(state.memory));
+}
+
+function getActiveAgent() {
+  return state.agents.find(a => a.id === state.activeAgentId) || state.agents[0];
+}
+
+function toast(msg) {
+  if (window.AndroidBridge && window.AndroidBridge.showToast) {
+    window.AndroidBridge.showToast(msg);
+  } else {
+    alert(msg);
+  }
+}
+
+function copyText(txt) {
+  if (window.AndroidBridge && window.AndroidBridge.copyToClipboard) {
+    window.AndroidBridge.copyToClipboard(txt);
+  } else if (navigator.clipboard) {
+    navigator.clipboard.writeText(txt);
+  }
+}
+
+window.handleAndroidBack = function() {
+  if (state.currentTab !== 'chat') {
+    switchTab('chat');
+    return true;
+  }
+  return false;
+};
+
+function switchTab(tab) {
+  state.currentTab = tab;
+  document.querySelectorAll('.view').forEach(v => v.classList.remove('active'));
+  document.getElementById('view-' + tab).classList.add('active');
+  document.querySelectorAll('.nav-item').forEach(b => b.classList.remove('active'));
+  document.getElementById('tab-' + tab).classList.add('active');
+  document.getElementById('composerBar').classList.toggle('hidden', tab !== 'chat');
+  renderAll();
+}
+
+function escapeHtml(str) {
+  return (str || '')
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;');
+}
+
+function formatMarkdown(md) {
+  let html = escapeHtml(md);
+  html = html.replace(/```([\s\S]*?)```/g, (_, code) => {
+    const clean = code.replace(/^[a-zA-Z0-9_-]+\n/, '');
+    return `<pre><code>${clean}</code></pre>`;
+  });
+  html = html.replace(/\*\*(.+?)\*\*/g, '<strong>$1</strong>');
+  html = html.replace(/^### (.+)$/gm, '<h4 style="margin:8px 0 4px;color:#38BDF8;">$1</h4>');
+  html = html.replace(/^## (.+)$/gm, '<h3 style="margin:10px 0 5px;color:#38BDF8;">$1</h3>');
+  html = html.replace(/^- (.+)$/gm, '• $1');
+  html = html.replace(/\n/g, '<br/>');
+  return html;
+}
+
+function renderAll() {
+  const agent = getActiveAgent();
+  document.getElementById('hdrIcon').textContent = agent.icon;
+  document.getElementById('hdrName').textContent = agent.name;
+  document.getElementById('hdrStatus').textContent = state.apiKey
+    ? (state.busy ? 'يفكر وينفذ الآن...' : 'متصل • اضغط لتبديل الوكيل')
+    : '⚠️ اضغط هنا لإدخال مفتاح Gemini API';
+
+  document.getElementById('apiKeyInput').value = state.apiKey;
+  document.getElementById('modelSelect').value = state.model;
+
+  const chatList = document.getElementById('chatList');
+  if (state.messages.length === 0) {
+    chatList.innerHTML = `
+      <div class="empty-state">
+        <div style="font-size:38px;">${agent.icon}</div>
+        <h2>مرحباً بك في ${escapeHtml(agent.name)}</h2>
+        <p>${state.apiKey ? 'اكتب هدفك وسيقوم الوكيل ببناء خطة التفكير واستخراج المهام الفرعية وتنفيذها.' : 'للبدء على هاتفك، افتح تبويب الوكلاء (⚙️) وأدخل مفتاح Gemini API المجاني من Google AI Studio.'}</p>
+        <div class="quick-chips">
+          <button class="chip" onclick="quickPrompt('ضع خطة إطلاق تطبيق ناشئ خلال 30 يوماً مع مهام عملية')">🚀 خطة إطلاق مشروع</button>
+          <button class="chip" onclick="quickPrompt('صمم هيكلية قاعدة بيانات وتطبيق متجر إلكتروني حديث')">💻 معمارية برمجية</button>
+          <button class="chip" onclick="quickPrompt('اكتب حملة تسويقية إبداعية لمنتج تقني جديد')">✍️ حملة تسويقية</button>
+        </div>
+      </div>`;
+  } else {
+    chatList.innerHTML = state.messages.map((m, idx) => {
+      if (m.role === 'user') {
+        return `<div class="msg user">${escapeHtml(m.content)}</div>`;
+      }
+      const thoughtHtml = m.thought
+        ? `<details class="thought-box"><summary>🧭 سلسلة التفكير والخطة المنطقية</summary><div style="margin-top:6px;">${formatMarkdown(m.thought)}</div></details>`
+        : '';
+      const sourcesHtml = (m.sources && m.sources.length)
+        ? `<div class="sources-box"><strong>🌐 المصادر الحية:</strong>${m.sources.map(s => `<a href="${escapeHtml(s.uri)}">🔗 ${escapeHtml(s.title || s.uri)}</a>`).join('')}</div>`
+        : '';
+      return `
+        <div class="msg assistant">
+          ${thoughtHtml}
+          <div>${formatMarkdown(m.content)}</div>
+          ${sourcesHtml}
+          <div class="msg-actions">
+            <button class="mini-btn" onclick="copyMsg(${idx})">📋 نسخ</button>
+            <button class="mini-btn" onclick="saveMsgToMemory(${idx})">🧠 حفظ بالذاكرة</button>
+          </div>
+        </div>`;
+    }).join('');
+  }
+
+  const pendingCount = state.tasks.filter(t => !t.done).length;
+  const badge = document.getElementById('tasksBadge');
+  badge.style.display = pendingCount > 0 ? 'inline-block' : 'none';
+  badge.textContent = pendingCount;
+
+  const tasksContainer = document.getElementById('tasksContainer');
+  if (state.tasks.length === 0) {
+    tasksContainer.innerHTML = '<p style="color:var(--muted);font-size:13px;text-align:center;padding:18px;">لا توجد مهام فرعية حالياً. اطلب من الوكيل بناء خطة وسيستخرج المهام تلقائياً هنا.</p>';
+  } else {
+    tasksContainer.innerHTML = state.tasks.map((t, i) => `
+      <div class="task-item ${t.done ? 'done' : ''}">
+        <div class="task-top">
+          <span>${escapeHtml(t.title)}</span>
+          <span class="status-pill">${t.done ? 'مكتملة ✓' : 'قيد الانتظار'}</span>
+        </div>
+        <div style="display:flex; gap:6px;">
+          ${!t.done ? `<button class="mini-btn" style="color:var(--accent);border-color:rgba(56,189,248,0.4);" onclick="executeTask(${i})">▶️ تنفيذ المهمة</button>` : ''}
+          <button class="mini-btn" onclick="toggleTask(${i})">${t.done ? 'إعادة فتح' : 'تحديد كمكتمل'}</button>
+          <button class="mini-btn" style="color:var(--danger);" onclick="deleteTask(${i})">حذف</button>
+        </div>
+      </div>`).join('');
+  }
+
+  const memContainer = document.getElementById('memoryContainer');
+  if (state.memory.length === 0) {
+    memContainer.innerHTML = '<p style="color:var(--muted);font-size:13px;text-align:center;padding:18px;">الذاكرة فارغة حالياً.</p>';
+  } else {
+    memContainer.innerHTML = state.memory.map((mem, i) => `
+      <div class="task-item">
+        <div style="font-size:13px;line-height:1.6;">${escapeHtml(mem)}</div>
+        <div><button class="mini-btn" style="color:var(--danger);" onclick="deleteMemory(${i})">إزالة</button></div>
+      </div>`).join('');
+  }
+
+  const agentsContainer = document.getElementById('agentsContainer');
+  agentsContainer.innerHTML = state.agents.map(a => `
+    <div class="agent-card ${a.id === state.activeAgentId ? 'selected' : ''}" onclick="selectAgent('${a.id}')">
+      <div style="display:flex;align-items:center;gap:10px;">
+        <div class="agent-icon">${a.icon}</div>
+        <div>
+          <div style="font-weight:700;font-size:14px;">${escapeHtml(a.name)}</div>
+          <div style="font-size:11.5px;color:var(--muted);">${escapeHtml(a.prompt.slice(0, 65))}...</div>
+        </div>
+      </div>
+      <span style="font-size:12px;color:var(--accent);">${a.id === state.activeAgentId ? 'نشط ✓' : 'اختيار'}</span>
+    </div>`).join('');
+}
+
+function quickPrompt(text) {
+  document.getElementById('promptInput').value = text;
+  handleSend();
+}
+
+function saveConfig() {
+  state.apiKey = document.getElementById('apiKeyInput').value.trim();
+  state.model = document.getElementById('modelSelect').value;
+  persist();
+  toast('تم حفظ الإعدادات بنجاح');
+  switchTab('chat');
+}
+
+function selectAgent(id) {
+  state.activeAgentId = id;
+  persist();
+  toast('تم تفعيل ' + getActiveAgent().name);
+  switchTab('chat');
+}
+
+function createCustomAgent() {
+  const name = document.getElementById('customAgentName').value.trim();
+  const icon = document.getElementById('customAgentIcon').value.trim() || '🤖';
+  const prompt = document.getElementById('customAgentPrompt').value.trim();
+  if (!name || !prompt) return toast('يرجى إدخال اسم الوكيل وتعليماته');
+  const id = 'custom_' + Date.now();
+  state.agents.push({ id, name, icon, useSearch: false, prompt });
+  state.activeAgentId = id;
+  document.getElementById('customAgentName').value = '';
+  document.getElementById('customAgentPrompt').value = '';
+  persist();
+  toast('تم إنشاء وتفعيل الوكيل الجديد');
+  switchTab('chat');
+}
+
+function copyMsg(idx) {
+  copyText(state.messages[idx].content);
+}
+
+function saveMsgToMemory(idx) {
+  const snippet = state.messages[idx].content.slice(0, 280);
+  state.memory.unshift(snippet);
+  persist();
+  renderAll();
+  toast('تم الحفظ في ذاكرة العمل');
+}
+
+function addManualTask() {
+  const inp = document.getElementById('newTaskInput');
+  const val = inp.value.trim();
+  if (!val) return;
+  state.tasks.push({ title: val, done: false });
+  inp.value = '';
+  persist();
+  renderAll();
+}
+
+function toggleTask(i) {
+  state.tasks[i].done = !state.tasks[i].done;
+  persist();
+  renderAll();
+}
+
+function deleteTask(i) {
+  state.tasks.splice(i, 1);
+  persist();
+  renderAll();
+}
+
+function addMemoryItem() {
+  const inp = document.getElementById('newMemInput');
+  const val = inp.value.trim();
+  if (!val) return;
+  state.memory.unshift(val);
+  inp.value = '';
+  persist();
+  renderAll();
+}
+
+function deleteMemory(i) {
+  state.memory.splice(i, 1);
+  persist();
+  renderAll();
+}
+
+function clearChat() {
+  state.messages = [];
+  persist();
+  renderAll();
+}
+
+function shareSession() {
+  if (state.messages.length === 0) return toast('لا توجد محادثة لمشاركتها بعد');
+  const agent = getActiveAgent();
+  let report = `# تقرير جلسة: ${agent.name}\n\n`;
+  state.messages.forEach(m => {
+    report += `### ${m.role === 'user' ? '👤 المستخدم' : agent.icon + ' الوكيل'}\n${m.content}\n\n`;
+  });
+  if (window.AndroidBridge && window.AndroidBridge.shareText) {
+    window.AndroidBridge.shareText('تقرير الوكيل الذكي', report);
+  } else {
+    copyText(report);
+    toast('تم نسخ تقرير الجلسة بالكامل');
+  }
+}
+
+async function callGeminiAgent(userText) {
+  if (!state.apiKey) {
+    toast('يرجى إدخال مفتاح Gemini API أولاً');
+    switchTab('settings');
+    return;
+  }
+
+  state.busy = true;
+  document.getElementById('sendBtn').disabled = true;
+  state.messages.push({ role: 'user', content: userText });
+  persist();
+  renderAll();
+
+  const mainEl = document.getElementById('mainScroll');
+  mainEl.scrollTop = mainEl.scrollHeight;
+
+  const agent = getActiveAgent();
+  const memoryBlock = state.memory.length
+    ? `\n\n[ذاكرة العمل النشطة]:\n- ${state.memory.join('\n- ')}`
+    : '';
+
+  const systemInstruction = `${agent.prompt}${memoryBlock}
+
+التزم بهيكلة ردك بالصيغة التالية دائماً:
+<thought>
+اكتب هنا خطة التفكير المنطقية المختصرة وخطوات المعالجة.
+</thought>
+اكتب هنا الإجابة الكاملة والمنسقة بوضوح للمستخدم.
+<tasks>
+إذا كان الطلب يتضمن مشروعاً أو خطة قابلة للتجزئة، اكتب هنا حتى 4 مهام فرعية قابلة للتنفيذ كل مهمة في سطر يبدأ بـ "- "، وإلا اتركه فارغاً.
+</tasks>`;
+
+  const contents = state.messages.slice(-10).map(m => ({
+    role: m.role === 'user' ? 'user' : 'model',
+    parts: [{ text: m.content }]
+  }));
+
+  const body = {
+    system_instruction: { parts: [{ text: systemInstruction }] },
+    contents
+  };
+  if (agent.useSearch) {
+    body.tools = [{ google_search: {} }];
+  }
+
+  try {
+    const resp = await fetch(
+      `https://generativelanguage.googleapis.com/v1beta/models/${state.model}:generateContent?key=${encodeURIComponent(state.apiKey)}`,
+      {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(body)
+      }
+    );
+    const data = await resp.json();
+    if (!resp.ok) {
+      throw new Error((data.error && data.error.message) || 'خطأ في الاتصال بـ Gemini API');
+    }
+
+    const rawText = (data.candidates?.[0]?.content?.parts || [])
+      .map(p => p.text || '')
+      .join('\n');
+
+    let thought = '';
+    let cleanAnswer = rawText;
+
+    const thoughtMatch = cleanAnswer.match(/<thought>([\s\S]*?)<\/thought>/i);
+    if (thoughtMatch) {
+      thought = thoughtMatch[1].trim();
+      cleanAnswer = cleanAnswer.replace(thoughtMatch[0], '').trim();
+    }
+
+    const tasksMatch = cleanAnswer.match(/<tasks>([\s\S]*?)<\/tasks>/i);
+    if (tasksMatch) {
+      const lines = tasksMatch[1]
+        .split('\n')
+        .map(l => l.replace(/^[-*•\d.)\s]+/, '').trim())
+        .filter(l => l.length > 3);
+      lines.forEach(title => {
+        if (!state.tasks.some(t => t.title === title)) {
+          state.tasks.push({ title, done: false });
+        }
+      });
+      cleanAnswer = cleanAnswer.replace(tasksMatch[0], '').trim();
+    }
+
+    const chunks = data.candidates?.[0]?.groundingMetadata?.groundingChunks || [];
+    const sources = chunks
+      .filter(c => c.web && c.web.uri)
+      .map(c => ({ title: c.web.title, uri: c.web.uri }));
+
+    state.messages.push({
+      role: 'assistant',
+      thought,
+      content: cleanAnswer || rawText,
+      sources
+    });
+  } catch (err) {
+    state.messages.push({
+      role: 'assistant',
+      thought: '',
+      content: '⚠️ تعذر إتمام الطلب: ' + err.message
+    });
+  } finally {
+    state.busy = false;
+    document.getElementById('sendBtn').disabled = false;
+    persist();
+    renderAll();
+    mainEl.scrollTop = mainEl.scrollHeight;
+  }
+}
+
+function handleSend() {
+  if (state.busy) return;
+  const inp = document.getElementById('promptInput');
+  const txt = inp.value.trim();
+  if (!txt) return;
+  inp.value = '';
+  callGeminiAgent(txt);
+}
+
+async function executeTask(i) {
+  const task = state.tasks[i];
+  if (!task || state.busy) return;
+  task.done = true;
+  persist();
+  switchTab('chat');
+  await callGeminiAgent(`نفّذ المهمة الفرعية التالية بالتفصيل العملي: "${task.title}"`);
+}
+
+async function runAllTasks() {
+  if (state.busy) return;
+  const pending = state.tasks.filter(t => !t.done);
+  if (pending.length === 0) return toast('لا توجد مهام متبقية للتنفيذ');
+  switchTab('chat');
+  for (let i = 0; i < state.tasks.length; i++) {
+    if (!state.tasks[i].done) {
+      state.tasks[i].done = true;
+      persist();
+      await callGeminiAgent(`نفّذ المهمة الفرعية التالية بالتفصيل: "${state.tasks[i].title}"`);
+    }
+  }
+}
+
+renderAll();
+</script>
+</body>
+</html>

@@ -128,3 +128,11 @@ GEMINI_API_KEY=... SERVER_API_KEY=... PORT=3000 node server.js
 - لا تضع مفاتيح المزودين في الكود ولا في التطبيق؛ مكانها متغيرات بيئة السيرفر فقط.
 - اضبط دائماً `SERVER_API_KEY` عند النشر على الإنترنت، واختره طويلاً وعشوائياً.
 - السيرفر يفرض حداً لحجم الطلب ومهلة لنداءات المزودين وحد معدل لكل IP، ولا يسجّل المفاتيح ولا يظهرها في الأخطاء.
+
+
+## ميزات v1.4.0
+
+- `POST /chat` يقبل `attachments` (حتى 4 صور base64، نحو 2MB للصورة) للمزودين الداعمين للرؤية (Gemini وClaude وOpenAI وOpenRouter وxAI)، و`webSearch:true` لبحث الويب الحي مع Gemini (يعيد `sources`)، و`generation:{temperature,maxTokens}`.
+- `POST /image` — `{prompt, model?}` توليد صورة بنموذج Gemini للصور (`GEMINI_IMAGE_MODEL`، افتراضي `gemini-2.5-flash-image`) ويعيد `{image:{mimeType,data}, text}`. محمي بمفتاح السيرفر.
+- `POST /fetch-url` — `{url}` قراءة رابط عام واستخراج نصه مع حماية SSRF (http/https فقط، رفض العناوين الخاصة/المحلية، حد 1MB ومهلة 15 ثانية). محمي بمفتاح السيرفر.
+- `POST /connector/call` — تنفيذ طلب موصلات التطبيق (GitHub وNotion وTelegram وWebhooks والطقس وREST وMeta وGoogle وMicrosoft) عبر https فقط مع حماية SSRF صارمة وقصّ الرد. بيانات اعتماد الموصلات تصل من التطبيق في كل طلب ولا تُحفظ على السيرفر ولا تُسجَّل. محمي بمفتاح السيرفر.

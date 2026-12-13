@@ -43,3 +43,11 @@ npx wrangler secret put AUTH_SECRET
 - حد معدل الطلبات تقريبي بذاكرة الـisolate (لا يتشارك بين الـisolates).
 - Ollama المحلي لا يعمل من Workers إلا عبر عنوان عام (`OLLAMA_BASE_URL` لنفق مثلاً).
 - بقية السلوك مطابق: نفس النقاط والردود والأخطاء وCORS، ونفس صيغة توكن الجلسة (HS256، 30 يوماً)، ونفس قائمة المزامنة البيضاء التي تجرّد المفاتيح.
+
+
+## ميزات v1.4.0
+
+- `POST /chat` يقبل `attachments` (حتى 4 صور base64، نحو 2MB للصورة) للمزودين الداعمين للرؤية (Gemini وClaude وOpenAI وOpenRouter وxAI)، و`webSearch:true` لبحث الويب الحي مع Gemini (يعيد `sources`)، و`generation:{temperature,maxTokens}`.
+- `POST /image` — `{prompt, model?}` توليد صورة بنموذج Gemini للصور (`GEMINI_IMAGE_MODEL`، افتراضي `gemini-2.5-flash-image`) ويعيد `{image:{mimeType,data}, text}`. محمي بمفتاح السيرفر.
+- `POST /fetch-url` — `{url}` قراءة رابط عام واستخراج نصه مع حماية SSRF (http/https فقط، رفض العناوين الخاصة/المحلية، حد 1MB ومهلة 15 ثانية). محمي بمفتاح السيرفر.
+- `POST /connector/call` — تنفيذ طلب موصلات التطبيق (GitHub وNotion وTelegram وWebhooks والطقس وREST وMeta وGoogle وMicrosoft) عبر https فقط مع حماية SSRF صارمة وقصّ الرد. بيانات اعتماد الموصلات تصل من التطبيق في كل طلب ولا تُحفظ على السيرفر ولا تُسجَّل. محمي بمفتاح السيرفر.

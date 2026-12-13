@@ -18,6 +18,16 @@
     --danger: #F87171;
     --text: #F8FAFC;
     --muted: #94A3B8;
+    --font-scale: 1;
+    --header-bg: rgba(19, 26, 42, 0.92);
+    --nav-bg: rgba(19, 26, 42, 0.98);
+    --code-bg: #070A12;
+  }
+  body.light {
+    --bg: #F1F5F9; --card: #FFFFFF; --card-2: #E8EEF6;
+    --border: rgba(15, 23, 42, 0.14); --text: #0F172A; --muted: #64748B;
+    --header-bg: rgba(255,255,255,0.95); --nav-bg: rgba(255,255,255,0.98);
+    --code-bg: #0F172A;
   }
   * { box-sizing: border-box; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; }
   body {
@@ -30,7 +40,7 @@
     overflow: hidden;
   }
   header {
-    background: rgba(19, 26, 42, 0.92);
+    background: var(--header-bg);
     border-bottom: 1px solid var(--border);
     padding: 12px 16px;
     display: flex;
@@ -109,7 +119,7 @@
     max-width: 92%;
     padding: 12px 14px;
     border-radius: 16px;
-    font-size: 14px;
+    font-size: calc(14px * var(--font-scale));
     line-height: 1.7;
     word-wrap: break-word;
   }
@@ -159,7 +169,7 @@
     cursor: pointer;
   }
   pre {
-    background: #070A12;
+    background: var(--code-bg); color:#E2E8F0;
     border: 1px solid var(--border);
     border-radius: 10px;
     padding: 10px;
@@ -325,10 +335,10 @@
   }
 
   nav.bottom-nav {
-    background: rgba(19, 26, 42, 0.98);
+    background: var(--nav-bg);
     border-top: 1px solid var(--border);
     display: grid;
-    grid-template-columns: repeat(4, 1fr);
+    grid-template-columns: repeat(5, 1fr);
     padding: 6px 4px;
   }
   .nav-item {
@@ -357,6 +367,51 @@
     padding: 0 5px;
     border-radius: 999px;
   }
+  .toolbar { display:flex; gap:6px; padding:8px 12px 0; background:var(--card); flex-wrap:wrap; }
+  .toolbar.hidden { display:none; }
+  .tool-btn { background:var(--card-2); border:1px solid var(--border); color:var(--muted);
+    border-radius:999px; padding:6px 11px; font-family:inherit; font-size:12px; font-weight:700; cursor:pointer; }
+  .tool-btn.on { border-color:var(--success); color:var(--success); background:rgba(52,211,153,0.12); }
+  .attach-strip { display:none; gap:8px; padding:8px 12px 0; background:var(--card); flex-wrap:wrap; }
+  .attach-strip.show { display:flex; }
+  .attach-item { position:relative; background:var(--card-2); border:1px solid var(--border);
+    border-radius:10px; padding:6px 8px; font-size:11.5px; display:flex; align-items:center; gap:6px; }
+  .attach-item img { width:40px; height:40px; object-fit:cover; border-radius:7px; }
+  .attach-item button { background:none; border:none; color:var(--danger); cursor:pointer; font-size:14px; }
+  .msg img.gen-image, .msg img.att-image { max-width:100%; border-radius:12px; margin:6px 0; display:block; }
+  .md-table { border-collapse:collapse; width:100%; margin:8px 0; font-size:12.5px; display:block; overflow-x:auto; }
+  .md-table th, .md-table td { border:1px solid var(--border); padding:6px 8px; text-align:right; }
+  .md-table th { background:var(--card-2); }
+  .code-wrap { position:relative; }
+  .code-copy { position:absolute; top:6px; left:6px; background:rgba(56,189,248,0.18); color:#7DD3FC;
+    border:1px solid rgba(56,189,248,0.4); border-radius:7px; padding:3px 9px; font-size:11px; cursor:pointer; font-family:inherit; }
+  .drawer-overlay { position:fixed; inset:0; background:rgba(0,0,0,0.55); z-index:50; display:none; }
+  .drawer-overlay.show { display:block; }
+  .drawer { position:absolute; top:0; right:0; bottom:0; width:min(86vw,340px); background:var(--card);
+    border-left:1px solid var(--border); padding:14px; overflow-y:auto; display:flex; flex-direction:column; gap:10px; }
+  .conv-item { background:var(--card-2); border:1px solid var(--border); border-radius:12px; padding:10px; cursor:pointer; }
+  .conv-item.active { border-color:var(--accent); }
+  .conv-title { font-weight:700; font-size:13.5px; }
+  .conv-meta { font-size:11px; color:var(--muted); margin-top:2px; }
+  .conv-actions { display:flex; gap:5px; margin-top:7px; flex-wrap:wrap; }
+  .modal-card { position:absolute; top:8%; right:5%; left:5%; max-height:82%; overflow-y:auto;
+    background:var(--card); border:1px solid var(--border); border-radius:16px; padding:16px; }
+  .template-item { background:var(--card-2); border:1px solid var(--border); border-radius:12px;
+    padding:11px; margin-bottom:8px; cursor:pointer; font-size:13.5px; }
+  .link-panel { display:none; gap:6px; padding:8px 12px 0; background:var(--card); }
+  .link-panel.show { display:flex; }
+  .link-panel input { flex:1; }
+  input[type=range] { width:100%; accent-color:var(--accent); }
+  .conn-card { background:var(--card-2); border:1px solid var(--border); border-radius:14px; padding:12px; margin-bottom:10px; }
+  .conn-head { display:flex; justify-content:space-between; align-items:center; gap:8px; }
+  .conn-status { font-size:11.5px; color:var(--muted); margin-top:4px; line-height:1.7; }
+  .switch { position:relative; width:42px; height:24px; flex:none; }
+  .switch input { opacity:0; width:0; height:0; }
+  .switch span { position:absolute; inset:0; background:var(--border); border-radius:999px; cursor:pointer; transition:.2s; }
+  .switch span:before { content:''; position:absolute; width:18px; height:18px; border-radius:50%;
+    background:#fff; top:3px; right:3px; transition:.2s; }
+  .switch input:checked + span { background:var(--success); }
+  .switch input:checked + span:before { transform:translateX(-18px); }
 </style>
 </head>
 <body>
@@ -370,8 +425,9 @@
     </div>
   </div>
   <div class="header-actions">
+    <button class="icon-btn" onclick="openConversations()" title="المحادثات">☰</button>
     <button class="icon-btn" onclick="shareSession()">مشاركة 📤</button>
-    <button class="icon-btn" onclick="clearChat()">جديد 🗑️</button>
+    <button class="icon-btn" onclick="newConversation()">جديد ➕</button>
   </div>
 </header>
 
@@ -481,6 +537,42 @@
     </div>
 
     <div class="section-card">
+      <h3>🎛️ إعدادات التوليد</h3>
+      <label class="field-label">نموذج Gemini</label>
+      <select id="genModelSelect" class="text-input" onchange="saveGeneration()">
+        <option value="gemini-2.5-flash">Gemini 2.5 Flash (سريع ومتوازن)</option>
+        <option value="gemini-2.5-pro">Gemini 2.5 Pro (استدلال عميق)</option>
+        <option value="gemini-2.5-flash-lite">Gemini 2.5 Flash-Lite (الأسرع)</option>
+        <option value="gemini-2.0-flash">Gemini 2.0 Flash</option>
+      </select>
+      <label class="field-label">الإبداع (Temperature): <span id="tempValue">0.7</span></label>
+      <input type="range" id="tempRange" min="0" max="2" step="0.1" value="0.7" oninput="saveGeneration()" />
+      <label class="field-label">طول الرد</label>
+      <select id="lengthSelect" class="text-input" onchange="saveGeneration()">
+        <option value="800">قصير</option>
+        <option value="2048">متوسط</option>
+        <option value="4096">طويل</option>
+        <option value="8192">مفصّل جداً</option>
+      </select>
+      <p style="font-size:11.5px;color:var(--muted);margin-top:6px;">النموذج يُرسل مع طلبات Gemini عبر السيرفر أو الوضع المباشر، وتُحفظ الإعدادات وتُزامَن.</p>
+    </div>
+
+    <div class="section-card">
+      <h3>🎨 المظهر والصوت والإحصائيات</h3>
+      <div style="display:flex;gap:8px;margin-top:8px;">
+        <button class="icon-btn" style="flex:1;justify-content:center;padding:10px;" onclick="setTheme('dark')">🌙 داكن</button>
+        <button class="icon-btn" style="flex:1;justify-content:center;padding:10px;" onclick="setTheme('light')">☀️ فاتح</button>
+      </div>
+      <label class="field-label">حجم خط المحادثة: <span id="fontValue">100%</span></label>
+      <input type="range" id="fontRange" min="0.85" max="1.35" step="0.05" value="1" oninput="saveFontScale()" />
+      <label style="display:flex;align-items:center;gap:8px;margin-top:10px;font-size:13px;cursor:pointer;">
+        <input type="checkbox" id="autoTtsToggle" onchange="toggleAutoTts(this.checked)" />
+        🔊 قراءة ردود الوكيل صوتياً تلقائياً
+      </label>
+      <div id="statsBox" style="font-size:13px;line-height:2;margin-top:10px;color:var(--muted);"></div>
+    </div>
+
+    <div class="section-card">
       <h3>➕ إنشاء وكيل مخصص</h3>
       <label class="field-label">اسم الوكيل</label>
       <input id="customAgentName" class="text-input" placeholder="مثال: وكيل التحليل المالي" />
@@ -491,12 +583,73 @@
       <button class="icon-btn primary" style="margin-top:10px; width:100%; justify-content:center; padding:10px;" onclick="createCustomAgent()">إضافة وتفعيل الوكيل</button>
     </div>
   </section>
+  <section id="view-connectors" class="view">
+    <div class="section-card">
+      <h3>🔌 الموصلات</h3>
+      <p style="font-size:12.5px;color:var(--muted);line-height:1.8;margin-top:6px;">
+        اربط خدماتك الخارجية (GitHub، Notion، Telegram، Webhooks، الطقس، REST) ونفّذ إجراءات سريعة
+        وأدرج نتائجها في المحادثة لتحليلها. تُنفَّذ الطلبات عبر سيرفرك بحماية أمنية.
+        <strong>بيانات اعتماد الموصلات تُحفظ على هذا الجهاز فقط ولا تُزامَن سحابياً أبداً.</strong>
+      </p>
+      <label class="field-label">إضافة موصل من قالب</label>
+      <div style="display:flex;gap:6px;">
+        <select id="connectorTemplate" class="text-input" style="flex:1;">
+          <option value="github">🐙 GitHub (توكن)</option>
+          <option value="notion">📓 Notion (توكن)</option>
+          <option value="telegram">✈️ Telegram (توكن بوت + Chat ID)</option>
+          <option value="webhook">🪝 Discord / Slack Webhook</option>
+          <option value="weather">🌤️ OpenWeather (مفتاح API)</option>
+          <option value="rest">🌐 REST عام</option>
+          <option value="meta">📘 Meta (Facebook / Instagram)</option>
+          <option value="google">🔍 Google (Gmail / Drive / Calendar)</option>
+          <option value="microsoft">🪟 Microsoft (Outlook / OneDrive)</option>
+        </select>
+        <button class="icon-btn primary" onclick="addConnector()">إضافة</button>
+      </div>
+    </div>
+    <div id="connectorsContainer"></div>
+  </section>
 </main>
 
+<div class="toolbar" id="composerToolbar">
+  <button class="tool-btn" onclick="document.getElementById('fileInput').click()">📎 إرفاق</button>
+  <button class="tool-btn" id="imageModeBtn" onclick="toggleImageMode()">🎨 صورة</button>
+  <button class="tool-btn" id="webModeBtn" onclick="toggleWebMode()">🌐 بحث</button>
+  <button class="tool-btn" id="micBtn" onclick="startVoiceInput()">🎤 صوت</button>
+  <button class="tool-btn" onclick="toggleLinkPanel()">🔗 رابط</button>
+  <button class="tool-btn" onclick="openTemplates()">📚 قوالب</button>
+  <input type="file" id="fileInput" accept="image/*,.txt,.md,.csv,.json,.log" multiple style="display:none;" onchange="handleFiles(this.files); this.value='';" />
+</div>
+<div class="attach-strip" id="attachStrip"></div>
+<div class="link-panel" id="linkPanel">
+  <input id="linkInput" class="text-input" dir="ltr" style="text-align:left;" placeholder="https://example.com/article" />
+  <button class="icon-btn primary" onclick="readLinkAndSummarize()">اقرأ ولخّص</button>
+</div>
 <div class="composer" id="composerBar">
   <button class="team-btn" id="teamToggleComposer" onclick="toggleTeamMode()" title="وضع فريق الوكلاء">👥 الفريق</button>
   <textarea id="promptInput" rows="1" placeholder="اكتب هدفك أو مهمتك للوكيل..."></textarea>
   <button class="send-btn" id="sendBtn" onclick="handleSend()">إرسال</button>
+</div>
+
+<div class="drawer-overlay" id="convOverlay" onclick="if(event.target===this)closeConversations()">
+  <div class="drawer">
+    <div style="display:flex;justify-content:space-between;align-items:center;">
+      <h3>💬 محادثاتي</h3>
+      <button class="icon-btn primary" onclick="newConversation();closeConversations();">➕ جديدة</button>
+    </div>
+    <input id="convSearch" class="text-input" placeholder="🔍 ابحث في المحادثات..." oninput="renderConversations()" />
+    <div id="convList" style="display:flex;flex-direction:column;gap:8px;"></div>
+    <button class="icon-btn" onclick="closeConversations()">إغلاق</button>
+  </div>
+</div>
+<div class="drawer-overlay" id="templatesOverlay" onclick="if(event.target===this)closeTemplates()">
+  <div class="modal-card">
+    <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:12px;">
+      <h3>📚 مكتبة القوالب الجاهزة</h3>
+      <button class="icon-btn" onclick="closeTemplates()">إغلاق</button>
+    </div>
+    <div id="templatesList"></div>
+  </div>
 </div>
 
 <nav class="bottom-nav">
@@ -512,6 +665,10 @@
   <button class="nav-item" id="tab-memory" onclick="switchTab('memory')">
     <span style="font-size:18px;">🧠</span>
     <span>الذاكرة</span>
+  </button>
+  <button class="nav-item" id="tab-connectors" onclick="switchTab('connectors')">
+    <span style="font-size:18px;">🔌</span>
+    <span>الموصلات</span>
   </button>
   <button class="nav-item" id="tab-settings" onclick="switchTab('settings')">
     <span style="font-size:18px;">⚙️</span>
@@ -570,8 +727,36 @@ let state = {
   lastSyncAt: localStorage.getItem('agent_last_sync_at') || '',
   localUpdatedAt: localStorage.getItem('agent_local_updated_at') || '',
   syncMessage: '',
-  busy: false
+  busy: false,
+  conversations: JSON.parse(localStorage.getItem('agent_conversations') || 'null'),
+  activeConversationId: localStorage.getItem('agent_active_conversation') || '',
+  generation: JSON.parse(localStorage.getItem('agent_generation') || 'null') || { temperature: 0.7, maxTokens: 2048 },
+  theme: localStorage.getItem('agent_theme') || 'dark',
+  fontScale: parseFloat(localStorage.getItem('agent_font_scale') || '1') || 1,
+  autoTts: localStorage.getItem('agent_auto_tts') === '1',
+  connectors: JSON.parse(localStorage.getItem('agent_connectors') || '[]'),
+  imageMode: false,
+  webMode: false
 };
+// ترحيل المحادثة القديمة الواحدة إلى نظام المحادثات المتعددة دون فقدان
+if (!Array.isArray(state.conversations) || !state.conversations.length) {
+  state.conversations = [{
+    id: 'conv_' + Date.now(),
+    title: state.messages.length ? 'محادثة سابقة' : 'محادثة جديدة',
+    agentId: state.activeAgentId,
+    pinned: false,
+    createdAt: new Date().toISOString(),
+    updatedAt: new Date().toISOString(),
+    messages: state.messages
+  }];
+  state.activeConversationId = state.conversations[0].id;
+}
+function curConv() {
+  return state.conversations.find(c => c.id === state.activeConversationId) || state.conversations[0];
+}
+state.activeConversationId = curConv().id;
+state.messages = curConv().messages;
+let pendingAttachments = [];
 let authMode = 'login';
 let applyingSync = false;
 let autoSyncTimer = null;
@@ -592,6 +777,16 @@ function persist(skipTouch) {
   localStorage.setItem('agent_auth_user', JSON.stringify(state.authUser));
   localStorage.setItem('agent_auto_sync', state.autoSync ? '1' : '0');
   localStorage.setItem('agent_last_sync_at', state.lastSyncAt);
+  const conv = curConv();
+  if (conv) { conv.messages = state.messages; }
+  localStorage.setItem('agent_conversations', JSON.stringify(state.conversations));
+  localStorage.setItem('agent_active_conversation', state.activeConversationId);
+  localStorage.setItem('agent_generation', JSON.stringify(state.generation));
+  localStorage.setItem('agent_theme', state.theme);
+  localStorage.setItem('agent_font_scale', String(state.fontScale));
+  localStorage.setItem('agent_auto_tts', state.autoTts ? '1' : '0');
+  // بيانات اعتماد الموصلات محلية فقط، لا تدخل المزامنة أبداً
+  localStorage.setItem('agent_connectors', JSON.stringify(state.connectors));
   if (!skipTouch && !applyingSync) {
     state.localUpdatedAt = new Date().toISOString();
     localStorage.setItem('agent_local_updated_at', state.localUpdatedAt);
@@ -642,6 +837,11 @@ function switchTab(tab) {
   document.querySelectorAll('.nav-item').forEach(b => b.classList.remove('active'));
   document.getElementById('tab-' + tab).classList.add('active');
   document.getElementById('composerBar').classList.toggle('hidden', tab !== 'chat');
+  document.getElementById('composerToolbar').classList.toggle('hidden', tab !== 'chat');
+  if (tab !== 'chat') {
+    document.getElementById('attachStrip').classList.remove('show');
+    document.getElementById('linkPanel').classList.remove('show');
+  }
   renderAll();
 }
 
@@ -654,17 +854,79 @@ function escapeHtml(str) {
 }
 
 function formatMarkdown(md) {
-  let html = escapeHtml(md);
-  html = html.replace(/```([\s\S]*?)```/g, (_, code) => {
-    const clean = code.replace(/^[a-zA-Z0-9_-]+\n/, '');
-    return `<pre><code>${clean}</code></pre>`;
+  const codeBlocks = [];
+  let text = String(md || '').replace(/```([a-zA-Z0-9_-]*)\n?([\s\S]*?)```/g, (_, lang, code) => {
+    codeBlocks.push(code.replace(/\n$/, ''));
+    return '\u0001CODE' + (codeBlocks.length - 1) + '\u0001';
   });
-  html = html.replace(/\*\*(.+?)\*\*/g, '<strong>$1</strong>');
-  html = html.replace(/^### (.+)$/gm, '<h4 style="margin:8px 0 4px;color:#38BDF8;">$1</h4>');
-  html = html.replace(/^## (.+)$/gm, '<h3 style="margin:10px 0 5px;color:#38BDF8;">$1</h3>');
-  html = html.replace(/^- (.+)$/gm, '• $1');
-  html = html.replace(/\n/g, '<br/>');
-  return html;
+  const inline = (s) => escapeHtml(s)
+    .replace(/`([^`]+)`/g, '<code>$1</code>')
+    .replace(/\*\*([^*]+)\*\*/g, '<strong>$1</strong>')
+    .replace(/(^|[^*])\*([^*\n]+)\*/g, '$1<em>$2</em>')
+    .replace(/\[([^\]]+)\]\((https?:\/\/[^\s)]+)\)/g, '<a href="$2" style="color:var(--accent);">$1</a>')
+    .replace(/(^|[\s(])(https?:\/\/[^\s<)]+)/g, '$1<a href="$2" style="color:var(--accent);">$2</a>');
+  const lines = text.split('\n');
+  const out = [];
+  let listType = null;
+  const closeList = () => { if (listType) { out.push(listType === 'ul' ? '</ul>' : '</ol>'); listType = null; } };
+  for (let i = 0; i < lines.length; i++) {
+    const line = lines[i];
+    const codeMatch = line.trim().match(/^\u0001CODE(\d+)\u0001$/);
+    if (codeMatch) {
+      closeList();
+      const idx = Number(codeMatch[1]);
+      out.push('<div class="code-wrap"><button class="code-copy" onclick="copyCodeBlock(this)">📋 نسخ</button>' +
+        '<pre><code>' + escapeHtml(codeBlocks[idx]) + '</code></pre></div>');
+      continue;
+    }
+    // جدول Markdown: سطر |...| يليه سطر فواصل
+    if (/^\s*\|.*\|\s*$/.test(line) && i + 1 < lines.length &&
+        /^\s*\|?[\s:|-]+\|?\s*$/.test(lines[i + 1]) && lines[i + 1].includes('-')) {
+      closeList();
+      const cells = (r) => r.trim().replace(/^\||\|$/g, '').split('|').map(c => c.trim());
+      let html = '<table class="md-table"><thead><tr>' +
+        cells(line).map(c => '<th>' + inline(c) + '</th>').join('') + '</tr></thead><tbody>';
+      i += 2;
+      while (i < lines.length && /^\s*\|.*\|\s*$/.test(lines[i])) {
+        html += '<tr>' + cells(lines[i]).map(c => '<td>' + inline(c) + '</td>').join('') + '</tr>';
+        i++;
+      }
+      i--;
+      out.push(html + '</tbody></table>');
+      continue;
+    }
+    const h = line.match(/^(#{1,4})\s+(.+)$/);
+    if (h) {
+      closeList();
+      const level = Math.min(4, h[1].length + 1);
+      out.push('<h' + level + ' style="margin:10px 0 5px;color:var(--accent);">' + inline(h[2]) + '</h' + level + '>');
+      continue;
+    }
+    if (/^\s*([-*_])(\s*\1){2,}\s*$/.test(line)) { closeList(); out.push('<hr style="border:none;border-top:1px solid var(--border);margin:10px 0;">'); continue; }
+    const ul = line.match(/^\s*[-*•]\s+(.+)$/);
+    const ol = line.match(/^\s*\d+[.)]\s+(.+)$/);
+    if (ul || ol) {
+      const type = ul ? 'ul' : 'ol';
+      if (listType !== type) { closeList(); out.push('<' + type + ' style="margin:6px 0;padding-right:22px;">'); listType = type; }
+      out.push('<li>' + inline((ul || ol)[1]) + '</li>');
+      continue;
+    }
+    closeList();
+    if (/^\s*>\s?/.test(line)) {
+      out.push('<blockquote style="border-right:3px solid var(--accent);padding:4px 10px;color:var(--muted);margin:6px 0;">' +
+        inline(line.replace(/^\s*>\s?/, '')) + '</blockquote>');
+      continue;
+    }
+    if (!line.trim()) { out.push('<div style="height:6px;"></div>'); continue; }
+    out.push('<div>' + inline(line) + '</div>');
+  }
+  closeList();
+  return out.join('');
+}
+
+function copyCodeBlock(btn) {
+  const code = btn.parentElement.querySelector('code');
+  if (code) copyText(code.textContent);
 }
 
 function renderAll() {
@@ -698,6 +960,36 @@ function renderAll() {
     ? 'اكتب هدفك وسيعمل عليه جميع الوكلاء معاً...'
     : 'اكتب هدفك أو مهمتك للوكيل...';
 
+  document.body.classList.toggle('light', state.theme === 'light');
+  document.documentElement.style.setProperty('--font-scale', state.fontScale);
+  const imgBtn = document.getElementById('imageModeBtn');
+  if (imgBtn) { imgBtn.classList.toggle('on', state.imageMode); imgBtn.textContent = state.imageMode ? '🎨 صورة ✓' : '🎨 صورة'; }
+  const webBtn = document.getElementById('webModeBtn');
+  if (webBtn) { webBtn.classList.toggle('on', state.webMode); webBtn.textContent = state.webMode ? '🌐 بحث ✓' : '🌐 بحث'; }
+  const genModel = document.getElementById('genModelSelect');
+  if (genModel && document.activeElement !== genModel) genModel.value = state.model;
+  const tempRange = document.getElementById('tempRange');
+  if (tempRange && document.activeElement !== tempRange) tempRange.value = state.generation.temperature;
+  const tempValue = document.getElementById('tempValue');
+  if (tempValue) tempValue.textContent = Number(state.generation.temperature).toFixed(1);
+  const lengthSelect = document.getElementById('lengthSelect');
+  if (lengthSelect && document.activeElement !== lengthSelect) lengthSelect.value = String(state.generation.maxTokens);
+  const fontRange = document.getElementById('fontRange');
+  if (fontRange && document.activeElement !== fontRange) fontRange.value = state.fontScale;
+  const fontValue = document.getElementById('fontValue');
+  if (fontValue) fontValue.textContent = Math.round(state.fontScale * 100) + '%';
+  const autoTtsToggle = document.getElementById('autoTtsToggle');
+  if (autoTtsToggle) autoTtsToggle.checked = state.autoTts;
+  const statsBox = document.getElementById('statsBox');
+  if (statsBox) {
+    const allMsgs = state.conversations.reduce((n, c) => n + c.messages.length, 0);
+    const allImages = state.conversations.reduce((n, c) =>
+      n + c.messages.filter(m => m.image || (m.attachments && m.attachments.length)).length, 0);
+    statsBox.innerHTML = '📊 إحصائيات الاستخدام: ' + state.conversations.length + ' محادثة • ' +
+      allMsgs + ' رسالة • ' + allImages + ' صورة • ' + state.agents.length + ' وكيل • ' +
+      state.connectors.filter(c => c.enabled).length + ' موصل مفعّل';
+  }
+  renderConnectors();
   document.getElementById('apiKeyInput').value = state.apiKey;
   document.getElementById('modelSelect').value = state.model;
   document.getElementById('serverUrlInput').value = state.serverUrl;
@@ -721,7 +1013,10 @@ function renderAll() {
   } else {
     chatList.innerHTML = state.messages.map((m, idx) => {
       if (m.role === 'user') {
-        return `<div class="msg user">${escapeHtml(m.content)}</div>`;
+        const attHtml = (m.attachments || []).map(a => a.dataUrl
+          ? `<img class="att-image" src="${a.dataUrl}" alt="${escapeHtml(a.name || 'صورة مرفقة')}" />`
+          : `<div style="font-size:12px;">📎 ${escapeHtml(a.name || 'ملف مرفق')}</div>`).join('');
+        return `<div class="msg user">${attHtml}<div>${escapeHtml(m.content)}</div></div>`;
       }
       const thoughtHtml = m.thought
         ? `<details class="thought-box"><summary>🧭 سلسلة التفكير والخطة المنطقية</summary><div style="margin-top:6px;">${formatMarkdown(m.thought)}</div></details>`
@@ -732,15 +1027,27 @@ function renderAll() {
       const headerHtml = m.agentName
         ? `<div class="msg-header"><span>${escapeHtml(m.agentIcon || '🤖')}</span><span>${escapeHtml(m.agentName)}</span></div>`
         : '';
+      const imageHtml = m.image && m.image.data
+        ? `<img class="gen-image" src="data:${escapeHtml(m.image.mimeType || 'image/png')};base64,${m.image.data}" alt="صورة مولدة" />`
+        : (m.image ? '<div style="font-size:12px;color:var(--muted);">🎨 صورة مولدة (محفوظة على الجهاز الأصلي فقط)</div>' : '');
+      const isLast = idx === state.messages.length - 1;
       return `
         <div class="msg assistant ${m.teamSummary ? 'team-summary' : ''}">
           ${headerHtml}
           ${thoughtHtml}
+          ${imageHtml}
           <div>${formatMarkdown(m.content)}</div>
           ${sourcesHtml}
           <div class="msg-actions">
             <button class="mini-btn" onclick="copyMsg(${idx})">📋 نسخ</button>
+            <button class="mini-btn" onclick="speakMsg(${idx})">🔊 قراءة</button>
+            ${m.image && m.image.data ? `<button class="mini-btn" onclick="saveMsgImage(${idx})">💾 حفظ الصورة</button>
+            <button class="mini-btn" onclick="shareMsgImage(${idx})">📤 مشاركة الصورة</button>` : ''}
             <button class="mini-btn" onclick="saveMsgToMemory(${idx})">🧠 حفظ بالذاكرة</button>
+            ${isLast ? `<button class="mini-btn" onclick="quickAction('summarize')">📝 لخّص</button>
+            <button class="mini-btn" onclick="quickAction('translate')">🌍 ترجم للإنجليزية</button>
+            <button class="mini-btn" onclick="quickAction('rephrase')">✏️ أعد الصياغة</button>
+            <button class="mini-btn" onclick="quickAction('continue')">▶️ أكمل</button>` : ''}
           </div>
         </div>`;
     }).join('');
@@ -974,17 +1281,35 @@ function toggleAutoSync(enabled) {
   if (state.autoSync) scheduleAutoSync();
 }
 
+function stripHeavyImages(messages) {
+  // الصور base64 تبقى على الجهاز فقط حتى لا تتضخم المزامنة
+  return (messages || []).map(m => {
+    const copy = Object.assign({}, m);
+    if (copy.image && copy.image.data) copy.image = { mimeType: copy.image.mimeType, stripped: true };
+    if (Array.isArray(copy.attachments)) {
+      copy.attachments = copy.attachments.map(a => ({ name: a.name, mimeType: a.mimeType }));
+    }
+    return copy;
+  });
+}
+
 function collectSyncData() {
-  // لا مفاتيح API ولا مفتاح سيرفر ولا توكنات في بيانات المزامنة أبداً
+  // لا مفاتيح API ولا مفتاح سيرفر ولا توكنات ولا بيانات موصلات في المزامنة أبداً
   return {
     agents: state.agents,
-    messages: state.messages,
+    messages: stripHeavyImages(state.messages),
+    conversations: state.conversations.map(c => Object.assign({}, c, { messages: stripHeavyImages(c.messages) })),
+    activeConversationId: state.activeConversationId,
     tasks: state.tasks,
     memory: state.memory,
     activeAgentId: state.activeAgentId,
     teamMode: state.teamMode,
     provider: state.provider,
-    model: state.model
+    model: state.model,
+    generation: state.generation,
+    theme: state.theme,
+    fontScale: state.fontScale,
+    autoTts: state.autoTts
   };
 }
 
@@ -992,7 +1317,21 @@ function applySyncData(data) {
   if (!data || typeof data !== 'object') return;
   applyingSync = true;
   if (Array.isArray(data.agents) && data.agents.length) state.agents = data.agents;
-  if (Array.isArray(data.messages)) state.messages = data.messages;
+  if (Array.isArray(data.conversations) && data.conversations.length) {
+    state.conversations = data.conversations;
+    state.activeConversationId = data.activeConversationId || state.conversations[0].id;
+    if (!state.conversations.some(c => c.id === state.activeConversationId)) {
+      state.activeConversationId = state.conversations[0].id;
+    }
+    state.messages = curConv().messages;
+  } else if (Array.isArray(data.messages)) {
+    state.messages = data.messages;
+    curConv().messages = state.messages;
+  }
+  if (data.generation && typeof data.generation === 'object') state.generation = data.generation;
+  if (data.theme === 'light' || data.theme === 'dark') state.theme = data.theme;
+  if (typeof data.fontScale === 'number') state.fontScale = data.fontScale;
+  if (typeof data.autoTts === 'boolean') state.autoTts = data.autoTts;
   if (Array.isArray(data.tasks)) state.tasks = data.tasks;
   if (Array.isArray(data.memory)) state.memory = data.memory;
   if (data.activeAgentId) state.activeAgentId = data.activeAgentId;
@@ -1140,16 +1479,12 @@ function deleteMemory(i) {
   renderAll();
 }
 
-function clearChat() {
-  state.messages = [];
-  persist();
-  renderAll();
-}
+function clearChat() { newConversation(); }
 
 function shareSession() {
   if (state.messages.length === 0) return toast('لا توجد محادثة لمشاركتها بعد');
   const agent = getActiveAgent();
-  let report = `# تقرير جلسة: ${agent.name}\n\n`;
+  let report = `# ${curConv().title} — ${agent.name}\n\n`;
   state.messages.forEach(m => {
     report += `### ${m.role === 'user' ? '👤 المستخدم' : (m.agentIcon || agent.icon) + ' ' + (m.agentName || agent.name)}\n${m.content}\n\n`;
   });
@@ -1199,7 +1534,8 @@ function parseAgentText(rawText) {
 
 // نداء واحد لوكيل محدد: يعيد {thought, content, sources, tasks} أو يرمي خطأ
 // عبر السيرفر إن كان مضبوطاً، وإلا Gemini مباشرة بمفتاح المستخدم
-async function fetchAgentResponse(agent, userText, extraContext) {
+async function fetchAgentResponse(agent, userText, extraContext, callOpts) {
+  callOpts = callOpts || {};
   if (state.serverUrl) {
     const memoryBlock = state.memory.length
       ? '[ذاكرة العمل النشطة]:\n- ' + state.memory.join('\n- ')
@@ -1211,16 +1547,22 @@ async function fetchAgentResponse(agent, userText, extraContext) {
     if (extraContext) systemParts.push(extraContext.trim());
     const body = {
       messages: [{ role: 'user', content: userText }],
-      system: systemParts.join('\n\n') || undefined
+      system: systemParts.join('\n\n') || undefined,
+      generation: state.generation
     };
+    if (callOpts.attachments && callOpts.attachments.length) {
+      body.attachments = callOpts.attachments.map(a => ({ mimeType: a.mimeType, data: a.data }));
+    }
+    if (callOpts.webSearch || agent.useSearch) body.webSearch = true;
     if (state.provider) body.provider = state.provider;
+    if (!state.provider || state.provider === 'gemini') body.model = state.model;
     if (isDefaultAgent) body.agentId = agent.id;
     const data = await serverRequest('/chat', {
       method: 'POST',
       body: JSON.stringify(body)
     }, state.serverUrl, state.serverKey);
     const parsed = parseAgentText(data.text || '');
-    return { thought: parsed.thought, content: parsed.content, sources: [], tasks: parsed.tasks };
+    return { thought: parsed.thought, content: parsed.content, sources: data.sources || [], tasks: parsed.tasks };
   }
   const memoryBlock = state.memory.length
     ? `\n\n[ذاكرة العمل النشطة]:\n- ${state.memory.join('\n- ')}`
@@ -1237,11 +1579,19 @@ async function fetchAgentResponse(agent, userText, extraContext) {
 إذا كان الطلب يتضمن مشروعاً أو خطة قابلة للتجزئة، اكتب هنا حتى 4 مهام فرعية قابلة للتنفيذ كل مهمة في سطر يبدأ بـ "- "، وإلا اتركه فارغاً.
 </tasks>`;
 
+  const userParts = [{ text: userText }];
+  for (const a of (callOpts.attachments || [])) {
+    userParts.push({ inline_data: { mime_type: a.mimeType, data: a.data } });
+  }
   const body = {
     system_instruction: { parts: [{ text: systemInstruction }] },
-    contents: [{ role: 'user', parts: [{ text: userText }] }]
+    contents: [{ role: 'user', parts: userParts }],
+    generationConfig: {
+      temperature: state.generation.temperature,
+      maxOutputTokens: state.generation.maxTokens
+    }
   };
-  if (agent.useSearch) {
+  if (agent.useSearch || callOpts.webSearch) {
     body.tools = [{ google_search: {} }];
   }
 
@@ -1287,22 +1637,31 @@ function setBusy(busy) {
   renderAll();
 }
 
-async function callGeminiAgent(userText) {
+async function callGeminiAgent(userText, callOpts) {
+  callOpts = callOpts || {};
   if (!state.serverUrl && !state.apiKey) {
     toast('اربط السيرفر أو أدخل مفتاح Gemini API أولاً');
     switchTab('settings');
     return;
   }
   const agent = getActiveAgent();
-  state.messages.push({ role: 'user', content: userText });
+  const atts = callOpts.attachments || [];
+  state.messages.push({
+    role: 'user', content: userText,
+    attachments: atts.map(a => ({ name: a.name, mimeType: a.mimeType, dataUrl: a.dataUrl }))
+  });
+  touchConversation(userText);
   setBusy(true);
   scrollChatToBottom();
   try {
     const history = state.messages.slice(-11, -1)
       .map(m => (m.role === 'user' ? 'المستخدم: ' : 'الوكيل: ') + m.content)
       .join('\n');
-    const extra = history ? `\n\n[سياق المحادثة الأخيرة]:\n${history}` : '';
-    const result = await fetchAgentResponse(agent, userText, extra);
+    const extra = (history ? `\n\n[سياق المحادثة الأخيرة]:\n${history}` : '') + (callOpts.extraContext || '');
+    const result = await fetchAgentResponse(agent, userText, extra, {
+      attachments: atts.filter(a => a.data),
+      webSearch: callOpts.webSearch
+    });
     addExtractedTasks(result.tasks);
     state.messages.push({
       role: 'assistant',
@@ -1312,6 +1671,7 @@ async function callGeminiAgent(userText) {
       content: result.content,
       sources: result.sources
     });
+    if (state.autoTts) speakText(result.content);
   } catch (err) {
     state.messages.push({
       role: 'assistant',
@@ -1451,6 +1811,7 @@ async function runTeamViaServer(goal) {
       memory: state.memory
     };
     if (state.provider) body.provider = state.provider;
+    body.generation = state.generation;
     const data = await serverRequest('/team', {
       method: 'POST',
       body: JSON.stringify(body)
@@ -1488,12 +1849,24 @@ function handleSend() {
   if (state.busy) return;
   const inp = document.getElementById('promptInput');
   const txt = inp.value.trim();
-  if (!txt) return;
+  if (!txt && !pendingAttachments.length) return;
   inp.value = '';
+  const atts = pendingAttachments;
+  pendingAttachments = [];
+  renderAttachStrip();
+  if (state.imageMode) {
+    generateImage(txt || 'صورة جميلة');
+    return;
+  }
+  const textFiles = atts.filter(a => a.text);
+  let fullText = txt || 'حلّل المرفقات التالية واشرحها.';
+  for (const f of textFiles) {
+    fullText += '\n\n[ملف مرفق: ' + f.name + ']\n' + f.text.slice(0, 30000);
+  }
   if (state.teamMode) {
-    runTeam(txt);
+    runTeam(fullText);
   } else {
-    callGeminiAgent(txt);
+    callGeminiAgent(fullText, { attachments: atts, webSearch: state.webMode });
   }
 }
 
@@ -1518,6 +1891,738 @@ async function runAllTasks() {
       await callGeminiAgent(`نفّذ المهمة الفرعية التالية بالتفصيل: "${state.tasks[i].title}"`);
     }
   }
+}
+
+
+/* ---------------- المحادثات المتعددة ---------------- */
+function touchConversation(firstText) {
+  const conv = curConv();
+  conv.updatedAt = new Date().toISOString();
+  conv.agentId = state.activeAgentId;
+  if ((conv.title === 'محادثة جديدة' || conv.title === 'محادثة سابقة') && firstText) {
+    conv.title = firstText.replace(/\s+/g, ' ').slice(0, 48);
+  }
+}
+function newConversation() {
+  if (state.busy) return toast('انتظر انتهاء العمل الحالي أولاً');
+  const conv = {
+    id: 'conv_' + Date.now(), title: 'محادثة جديدة', agentId: state.activeAgentId,
+    pinned: false, createdAt: new Date().toISOString(), updatedAt: new Date().toISOString(),
+    messages: []
+  };
+  state.conversations.unshift(conv);
+  state.activeConversationId = conv.id;
+  state.messages = conv.messages;
+  persist(); renderAll(); switchTab('chat');
+}
+function openConversation(id) {
+  if (state.busy) return toast('انتظر انتهاء العمل الحالي أولاً');
+  const conv = state.conversations.find(c => c.id === id);
+  if (!conv) return;
+  state.activeConversationId = id;
+  state.messages = conv.messages;
+  if (conv.agentId && state.agents.some(a => a.id === conv.agentId)) state.activeAgentId = conv.agentId;
+  persist(); closeConversations(); switchTab('chat'); scrollChatToBottom();
+}
+function deleteConversation(id) {
+  if (!confirm('حذف هذه المحادثة نهائياً؟')) return;
+  state.conversations = state.conversations.filter(c => c.id !== id);
+  if (!state.conversations.length) {
+    state.conversations = [{ id: 'conv_' + Date.now(), title: 'محادثة جديدة', agentId: state.activeAgentId,
+      pinned: false, createdAt: new Date().toISOString(), updatedAt: new Date().toISOString(), messages: [] }];
+  }
+  if (!state.conversations.some(c => c.id === state.activeConversationId)) {
+    state.activeConversationId = state.conversations[0].id;
+    state.messages = curConv().messages;
+  }
+  persist(); renderAll(); renderConversations();
+}
+function renameConversation(id) {
+  const conv = state.conversations.find(c => c.id === id);
+  if (!conv) return;
+  const title = prompt('عنوان المحادثة:', conv.title);
+  if (title && title.trim()) { conv.title = title.trim().slice(0, 80); persist(); renderConversations(); }
+}
+function pinConversation(id) {
+  const conv = state.conversations.find(c => c.id === id);
+  if (conv) { conv.pinned = !conv.pinned; persist(); renderConversations(); }
+}
+function exportConversation(id) {
+  const conv = state.conversations.find(c => c.id === id) || curConv();
+  let report = '# ' + conv.title + '\n\n';
+  conv.messages.forEach(m => {
+    report += '### ' + (m.role === 'user' ? '👤 المستخدم' : (m.agentIcon || '🤖') + ' ' + (m.agentName || 'الوكيل')) +
+      '\n' + m.content + '\n\n';
+  });
+  if (window.AndroidBridge && window.AndroidBridge.shareText) {
+    window.AndroidBridge.shareText(conv.title, report);
+  } else { copyText(report); toast('تم نسخ المحادثة نصاً'); }
+}
+function openConversations() {
+  document.getElementById('convOverlay').classList.add('show');
+  renderConversations();
+}
+function closeConversations() {
+  document.getElementById('convOverlay').classList.remove('show');
+}
+function renderConversations() {
+  const list = document.getElementById('convList');
+  if (!list) return;
+  const q = (document.getElementById('convSearch').value || '').trim().toLowerCase();
+  const sorted = state.conversations.slice().sort((a, b) =>
+    (b.pinned - a.pinned) || String(b.updatedAt).localeCompare(String(a.updatedAt)));
+  const filtered = sorted.filter(c => !q || c.title.toLowerCase().includes(q) ||
+    c.messages.some(m => (m.content || '').toLowerCase().includes(q)));
+  if (!filtered.length) {
+    list.innerHTML = '<p style="color:var(--muted);font-size:13px;text-align:center;padding:16px;">لا محادثات مطابقة.</p>';
+    return;
+  }
+  list.innerHTML = filtered.map(c => {
+    const agent = state.agents.find(a => a.id === c.agentId);
+    return '<div class="conv-item ' + (c.id === state.activeConversationId ? 'active' : '') + '">' +
+      '<div onclick="openConversation(\'' + c.id + '\')">' +
+      '<div class="conv-title">' + (c.pinned ? '📌 ' : '') + escapeHtml(c.title) + '</div>' +
+      '<div class="conv-meta">' + escapeHtml(agent ? agent.icon + ' ' + agent.name : '') + ' • ' +
+      c.messages.length + ' رسالة • ' + escapeHtml(new Date(c.updatedAt).toLocaleString('ar')) + '</div></div>' +
+      '<div class="conv-actions">' +
+      '<button class="mini-btn" onclick="pinConversation(\'' + c.id + '\')">' + (c.pinned ? 'إلغاء التثبيت' : '📌 تثبيت') + '</button>' +
+      '<button class="mini-btn" onclick="renameConversation(\'' + c.id + '\')">✏️ إعادة تسمية</button>' +
+      '<button class="mini-btn" onclick="exportConversation(\'' + c.id + '\')">📤 تصدير</button>' +
+      '<button class="mini-btn" style="color:var(--danger);" onclick="deleteConversation(\'' + c.id + '\')">🗑️ حذف</button>' +
+      '</div></div>';
+  }).join('');
+}
+
+/* ---------------- المرفقات ---------------- */
+function renderAttachStrip() {
+  const strip = document.getElementById('attachStrip');
+  strip.classList.toggle('show', pendingAttachments.length > 0);
+  strip.innerHTML = pendingAttachments.map((a, i) =>
+    '<div class="attach-item">' +
+    (a.dataUrl ? '<img src="' + a.dataUrl + '" alt="" />' : '📄') +
+    '<span>' + escapeHtml(a.name) + '</span>' +
+    '<button onclick="removeAttachment(' + i + ')">✕</button></div>').join('');
+}
+function removeAttachment(i) {
+  pendingAttachments.splice(i, 1);
+  renderAttachStrip();
+}
+async function handleFiles(files) {
+  for (const file of Array.from(files || [])) {
+    if (pendingAttachments.length >= 4) { toast('الحد الأقصى 4 مرفقات'); break; }
+    try {
+      if (file.type && file.type.startsWith('image/')) {
+        if (file.size > 12 * 1024 * 1024) { toast('الصورة ' + file.name + ' كبيرة جداً (الحد 12MB قبل التصغير)'); continue; }
+        const shrunk = await shrinkImage(file);
+        pendingAttachments.push({ name: file.name, mimeType: 'image/jpeg', data: shrunk.data, dataUrl: shrunk.dataUrl });
+      } else {
+        if (file.size > 200 * 1024) { toast('الملف النصي ' + file.name + ' أكبر من 200KB'); continue; }
+        const text = await file.text();
+        pendingAttachments.push({ name: file.name, mimeType: file.type || 'text/plain', text });
+      }
+    } catch (e) {
+      toast('تعذر قراءة الملف ' + file.name);
+    }
+  }
+  renderAttachStrip();
+  if (pendingAttachments.length) toast('أُرفق ' + pendingAttachments.length + ' ملفاً، اكتب سؤالك وأرسل 📎');
+}
+function shrinkImage(file) {
+  return new Promise((resolve, reject) => {
+    const img = new Image();
+    const url = URL.createObjectURL(file);
+    img.onload = () => {
+      URL.revokeObjectURL(url);
+      const max = 1280;
+      const scale = Math.min(1, max / Math.max(img.width, img.height));
+      const canvas = document.createElement('canvas');
+      canvas.width = Math.max(1, Math.round(img.width * scale));
+      canvas.height = Math.max(1, Math.round(img.height * scale));
+      canvas.getContext('2d').drawImage(img, 0, 0, canvas.width, canvas.height);
+      const dataUrl = canvas.toDataURL('image/jpeg', 0.85);
+      resolve({ dataUrl, data: dataUrl.split(',')[1] });
+    };
+    img.onerror = reject;
+    img.src = url;
+  });
+}
+
+/* ---------------- أوضاع الصورة والبحث والرابط ---------------- */
+function toggleImageMode() {
+  state.imageMode = !state.imageMode;
+  if (state.imageMode) state.webMode = false;
+  renderAll();
+  toast(state.imageMode ? 'وضع توليد الصور 🎨 اكتب وصف الصورة وأرسل' : 'أُوقف وضع الصور');
+}
+function toggleWebMode() {
+  state.webMode = !state.webMode;
+  if (state.webMode) state.imageMode = false;
+  renderAll();
+  toast(state.webMode ? 'بحث الويب الحي مفعّل 🌐 (Gemini)' : 'أُوقف بحث الويب');
+}
+function toggleLinkPanel() {
+  document.getElementById('linkPanel').classList.toggle('show');
+}
+async function generateImage(promptText) {
+  if (!state.serverUrl) {
+    toast('توليد الصور يحتاج السيرفر، اربطه من تبويب الوكلاء');
+    switchTab('settings');
+    return;
+  }
+  state.messages.push({ role: 'user', content: '🎨 ' + promptText });
+  touchConversation(promptText);
+  setBusy(true); scrollChatToBottom();
+  try {
+    const data = await serverRequest('/image', {
+      method: 'POST', body: JSON.stringify({ prompt: promptText })
+    }, state.serverUrl, state.serverKey);
+    state.messages.push({
+      role: 'assistant', agentName: 'مولّد الصور', agentIcon: '🎨', thought: '',
+      content: data.text || 'تم توليد الصورة 🎨',
+      image: data.image
+    });
+  } catch (err) {
+    state.messages.push({
+      role: 'assistant', agentName: 'مولّد الصور', agentIcon: '🎨', thought: '',
+      content: '⚠️ تعذر توليد الصورة: ' + err.message
+    });
+  } finally {
+    setBusy(false); scrollChatToBottom();
+  }
+}
+function saveMsgImage(idx) {
+  const m = state.messages[idx];
+  if (!m || !m.image || !m.image.data) return;
+  if (window.AndroidBridge && window.AndroidBridge.saveImage) {
+    window.AndroidBridge.saveImage(m.image.data, m.image.mimeType || 'image/png');
+  } else toast('حفظ الصورة متاح داخل تطبيق أندرويد');
+}
+function shareMsgImage(idx) {
+  const m = state.messages[idx];
+  if (!m || !m.image || !m.image.data) return;
+  if (window.AndroidBridge && window.AndroidBridge.shareImage) {
+    window.AndroidBridge.shareImage(m.image.data, m.image.mimeType || 'image/png');
+  } else toast('مشاركة الصورة متاحة داخل تطبيق أندرويد');
+}
+async function readLinkAndSummarize() {
+  const input = document.getElementById('linkInput');
+  const url = input.value.trim();
+  if (!url) return toast('الصق الرابط أولاً');
+  if (!state.serverUrl) {
+    toast('قراءة الروابط تحتاج السيرفر، اربطه من تبويب الوكلاء');
+    return switchTab('settings');
+  }
+  input.value = '';
+  document.getElementById('linkPanel').classList.remove('show');
+  toast('⏳ جارٍ جلب الرابط وقراءته...');
+  try {
+    const data = await serverRequest('/fetch-url', {
+      method: 'POST', body: JSON.stringify({ url })
+    }, state.serverUrl, state.serverKey);
+    const context = '\n\n[محتوى الرابط: ' + (data.title || data.url) + ']\n' + data.text +
+      (data.truncated ? '\n(النص مقصوص لطوله)' : '');
+    await callGeminiAgent('لخّص محتوى الرابط التالي واستخرج أهم نقاطه: ' + data.url,
+      { webSearch: false, extraContext: context });
+  } catch (err) {
+    toast('⚠️ ' + err.message);
+  }
+}
+
+/* ---------------- الصوت ---------------- */
+function startVoiceInput() {
+  if (window.AndroidBridge && window.AndroidBridge.startVoiceInput) {
+    toast('🎤 تحدث الآن بالعربية...');
+    window.AndroidBridge.startVoiceInput();
+  } else {
+    toast('الإدخال الصوتي متاح داخل تطبيق أندرويد');
+  }
+}
+window.onVoiceResult = function(text) {
+  const inp = document.getElementById('promptInput');
+  inp.value = (inp.value ? inp.value + ' ' : '') + text;
+  inp.focus();
+  toast('تم التعرف على صوتك 🎤 راجع النص وأرسل');
+};
+window.onVoiceError = function(message) {
+  toast('⚠️ ' + (message || 'تعذر التعرف على الصوت'));
+};
+function speakText(text) {
+  const clean = String(text || '')
+    .replace(/<thought>[\s\S]*?<\/thought>/gi, '')
+    .replace(/[#>*_`|-]/g, ' ')
+    .slice(0, 3500);
+  if (window.AndroidBridge && window.AndroidBridge.speak) {
+    window.AndroidBridge.speak(clean);
+  } else if (window.speechSynthesis) {
+    const u = new SpeechSynthesisUtterance(clean);
+    u.lang = 'ar-SA';
+    speechSynthesis.speak(u);
+  } else toast('القراءة الصوتية غير متاحة على هذا الجهاز');
+}
+function speakMsg(idx) {
+  const m = state.messages[idx];
+  if (m) speakText(m.content);
+}
+function toggleAutoTts(enabled) {
+  state.autoTts = Boolean(enabled);
+  persist();
+  toast(state.autoTts ? 'القراءة الصوتية التلقائية مفعّلة 🔊' : 'أُوقفت القراءة التلقائية');
+}
+
+/* ---------------- القوالب والإجراءات السريعة ---------------- */
+const TEMPLATES = [
+  { icon: '📝', title: 'تلخيص نص', text: 'لخّص النص التالي في نقاط واضحة مع أهم الخلاصات:\n\n[الصق النص هنا]' },
+  { icon: '🌍', title: 'ترجمة', text: 'ترجم النص التالي إلى الإنجليزية ترجمة احترافية مع الحفاظ على المعنى:\n\n[الصق النص هنا]' },
+  { icon: '✉️', title: 'كتابة بريد رسمي', text: 'اكتب بريداً إلكترونياً رسمياً ومهذباً عن الموضوع التالي، مع عنوان مقترح:\n\n[الموضوع والنقاط الأساسية]' },
+  { icon: '🚀', title: 'خطة عمل', text: 'ضع خطة عمل عملية مفصلة للهدف التالي، بمراحل ومهام وجدول زمني:\n\n[الهدف]' },
+  { icon: '💻', title: 'شرح كود', text: 'اشرح الكود التالي سطراً بسطر، واذكر وظيفته وأي مشاكل محتملة:\n\n```\n[الصق الكود هنا]\n```' },
+  { icon: '📱', title: 'أفكار تسويق للمحل', text: 'اقترح أفكار تسويق عملية ومبتكرة لمحل هواتف ذكية في عدن (بيع وصيانة وإكسسوارات)، مع أمثلة منشورات لوسائل التواصل.' },
+  { icon: '🧾', title: 'صياغة عرض سعر', text: 'صِغ عرض سعر احترافياً للخدمات/المنتجات التالية مع جدول واضح:\n\n[البنود والأسعار]' },
+  { icon: '🎓', title: 'شرح مبسط', text: 'اشرح الموضوع التالي بأسلوب مبسط مع أمثلة من الحياة اليومية:\n\n[الموضوع]' },
+  { icon: '✅', title: 'مراجعة وتدقيق', text: 'راجع النص التالي لغوياً وأسلوبياً، وصحح الأخطاء واقترح صياغة أفضل:\n\n[الصق النص هنا]' },
+  { icon: '💡', title: 'عصف ذهني', text: 'اعصف ذهنياً بأفكار متنوعة ومبتكرة حول:\n\n[الموضوع]' }
+];
+function openTemplates() {
+  document.getElementById('templatesList').innerHTML = TEMPLATES.map((tpl, i) =>
+    '<div class="template-item" onclick="useTemplate(' + i + ')">' + tpl.icon + ' <strong>' +
+    escapeHtml(tpl.title) + '</strong></div>').join('');
+  document.getElementById('templatesOverlay').classList.add('show');
+}
+function closeTemplates() {
+  document.getElementById('templatesOverlay').classList.remove('show');
+}
+function useTemplate(i) {
+  closeTemplates();
+  switchTab('chat');
+  const inp = document.getElementById('promptInput');
+  inp.value = TEMPLATES[i].text;
+  inp.focus();
+}
+function quickAction(kind) {
+  const last = [...state.messages].reverse().find(m => m.role === 'assistant');
+  if (!last || state.busy) return;
+  const prompts = {
+    summarize: 'لخّص ردك السابق في نقاط مختصرة وواضحة.',
+    translate: 'Translate your previous answer into professional English.',
+    rephrase: 'أعد صياغة ردك السابق بأسلوب أبسط وأوضح دون إخلال بالمعنى.',
+    continue: 'أكمل من حيث توقفت في ردك السابق بتفصيل إضافي مفيد.'
+  };
+  callGeminiAgent(prompts[kind], { webSearch: state.webMode });
+}
+
+/* ---------------- إعدادات التوليد والمظهر ---------------- */
+function saveGeneration() {
+  state.model = document.getElementById('genModelSelect').value;
+  state.generation = {
+    temperature: parseFloat(document.getElementById('tempRange').value),
+    maxTokens: parseInt(document.getElementById('lengthSelect').value, 10)
+  };
+  persist(); renderAll();
+}
+function setTheme(theme) {
+  state.theme = theme;
+  persist(); renderAll();
+  toast(theme === 'light' ? 'المظهر الفاتح ☀️' : 'المظهر الداكن 🌙');
+}
+function saveFontScale() {
+  state.fontScale = parseFloat(document.getElementById('fontRange').value) || 1;
+  persist(); renderAll();
+}
+
+
+/* ---------------- الموصلات 🔌 ----------------
+   بيانات اعتماد الموصلات محلية على الجهاز فقط (localStorage) ولا تُزامَن أبداً.
+   التنفيذ عبر POST /connector/call على سيرفر المستخدم بحماية SSRF. */
+const CONNECTOR_TEMPLATES = {
+  github: {
+    icon: '🐙', name: 'GitHub',
+    fields: [{ key: 'token', label: 'GitHub Token (Personal Access Token)', type: 'password' }],
+    hint: 'أنشئ توكن من GitHub ← Settings ← Developer settings ← Personal access tokens (صلاحية repo وread:user تكفي للقراءة).',
+    actions: [
+      { id: 'repos', label: '📦 مستودعاتي' },
+      { id: 'issues', label: '🐛 قضاياي' },
+      { id: 'me', label: '👤 حسابي' }
+    ]
+  },
+  notion: {
+    icon: '📓', name: 'Notion',
+    fields: [{ key: 'token', label: 'Notion Integration Token', type: 'password' }],
+    hint: 'أنشئ Integration من notion.so/my-integrations وشارك الصفحات معه من داخل Notion.',
+    actions: [{ id: 'search', label: '🔍 بحث صفحات' }]
+  },
+  telegram: {
+    icon: '✈️', name: 'Telegram',
+    fields: [
+      { key: 'token', label: 'توكن البوت (من BotFather)', type: 'password' },
+      { key: 'chatId', label: 'Chat ID', type: 'text' }
+    ],
+    hint: 'أنشئ بوتاً عبر @BotFather، واعرف Chat ID من @userinfobot أو من تحديثات البوت.',
+    actions: [
+      { id: 'sendLast', label: '📤 إرسال آخر رد' },
+      { id: 'sendCustom', label: '✉️ إرسال نص مخصص' }
+    ]
+  },
+  webhook: {
+    icon: '🪝', name: 'Discord / Slack Webhook',
+    fields: [{ key: 'url', label: 'رابط Webhook الكامل (https)', type: 'password' }],
+    hint: 'من إعدادات قناة Discord أو Slack أنشئ Incoming Webhook والصق رابطه هنا.',
+    actions: [{ id: 'sendLast', label: '📤 إرسال آخر رد' }]
+  },
+  weather: {
+    icon: '🌤️', name: 'OpenWeather',
+    fields: [{ key: 'apiKey', label: 'OpenWeather API Key', type: 'password' }],
+    hint: 'مفتاح مجاني من openweathermap.org بعد إنشاء حساب.',
+    actions: [{ id: 'weather', label: '🌡️ طقس مدينة' }]
+  },
+  rest: {
+    icon: '🌐', name: 'REST عام',
+    fields: [
+      { key: 'baseUrl', label: 'Base URL (https)', type: 'text' },
+      { key: 'apiKey', label: 'مفتاح API', type: 'password' },
+      { key: 'headerName', label: 'اسم ترويسة المصادقة (مثل Authorization أو X-Api-Key)', type: 'text' }
+    ],
+    hint: 'لأي خدمة REST: يُرسل المفتاح في الترويسة المحددة (أضف Bearer قبل المفتاح إن طلبت الخدمة ذلك).',
+    actions: [{ id: 'get', label: '📥 GET لمسار' }]
+  },
+  meta: {
+    icon: '📘', name: 'Meta (Facebook / Instagram)',
+    fields: [{ key: 'token', label: 'Meta Access Token', type: 'password' }],
+    hint: 'استخرج التوكن من Graph API Explorer: developers.facebook.com/tools/explorer — اختر تطبيقك وصلاحيات pages_show_list وpages_read_engagement وinstagram_basic. تنبيه: توكن Explorer قصير العمر (نحو ساعة) ويلزم تجديده.',
+    actions: [
+      { id: 'me', label: '👤 حسابي' },
+      { id: 'pages', label: '📄 صفحاتي' },
+      { id: 'pagePosts', label: '📰 آخر منشورات صفحة' },
+      { id: 'pageStats', label: '📊 إحصائيات صفحة' },
+      { id: 'ig', label: '📸 Instagram ووسائطه' }
+    ]
+  },
+  google: {
+    icon: '🔍', name: 'Google (Gmail / Drive / Calendar)',
+    fields: [{ key: 'token', label: 'Google OAuth Access Token', type: 'password' }],
+    hint: 'استخرج التوكن من OAuth Playground: developers.google.com/oauthplayground — الصلاحيات المقترحة: gmail.readonly وdrive.readonly وcalendar.readonly. تنبيه: التوكن ينتهي خلال ساعة تقريباً ويلزم تجديده.',
+    actions: [
+      { id: 'gmail', label: '📧 آخر رسائل Gmail' },
+      { id: 'drive', label: '📁 آخر ملفات Drive' },
+      { id: 'calendar', label: '📅 أحداث قادمة' }
+    ]
+  },
+  microsoft: {
+    icon: '🪟', name: 'Microsoft (Outlook / OneDrive)',
+    fields: [{ key: 'token', label: 'Microsoft Graph Access Token', type: 'password' }],
+    hint: 'استخرج التوكن من Graph Explorer: developer.microsoft.com/graph/graph-explorer — سجّل دخولك وانسخ Access Token من تبويب Access token. ينتهي خلال ساعة تقريباً.',
+    actions: [
+      { id: 'me', label: '👤 حسابي' },
+      { id: 'outlook', label: '📧 آخر رسائل Outlook' },
+      { id: 'onedrive', label: '📁 آخر ملفات OneDrive' },
+      { id: 'calendar', label: '📅 أحداث قادمة' }
+    ]
+  }
+};
+
+function addConnector() {
+  const type = document.getElementById('connectorTemplate').value;
+  const tpl = CONNECTOR_TEMPLATES[type];
+  state.connectors.push({
+    id: 'conn_' + Date.now(), type, name: tpl.name, enabled: true,
+    config: {}, lastTest: '', lastStatus: ''
+  });
+  persist(); renderAll();
+  toast('أُضيف موصل ' + tpl.name + '، املأ بياناته واحفظ');
+}
+function deleteConnector(id) {
+  if (!confirm('حذف هذا الموصل وبيانات اعتماده من الجهاز؟')) return;
+  state.connectors = state.connectors.filter(c => c.id !== id);
+  persist(); renderAll();
+}
+function toggleConnector(id, enabled) {
+  const conn = state.connectors.find(c => c.id === id);
+  if (conn) { conn.enabled = Boolean(enabled); persist(); renderAll(); }
+}
+function saveConnector(id) {
+  const conn = state.connectors.find(c => c.id === id);
+  if (!conn) return;
+  const tpl = CONNECTOR_TEMPLATES[conn.type];
+  const nameInput = document.getElementById('conn-name-' + id);
+  if (nameInput && nameInput.value.trim()) conn.name = nameInput.value.trim();
+  for (const f of tpl.fields) {
+    const input = document.getElementById('conn-' + id + '-' + f.key);
+    if (input) conn.config[f.key] = input.value.trim();
+  }
+  persist(); renderAll();
+  toast('حُفظ موصل ' + conn.name + ' على الجهاز فقط 🔌');
+}
+function renderConnectors() {
+  const box = document.getElementById('connectorsContainer');
+  if (!box) return;
+  if (!state.connectors.length) {
+    box.innerHTML = '<div class="section-card"><p style="color:var(--muted);font-size:13px;text-align:center;padding:14px;">لا موصلات بعد. أضف موصلاً من القوالب أعلاه.</p></div>';
+    return;
+  }
+  box.innerHTML = state.connectors.map(conn => {
+    const tpl = CONNECTOR_TEMPLATES[conn.type];
+    if (!tpl) return '';
+    const fields = tpl.fields.map(f =>
+      '<label class="field-label">' + escapeHtml(f.label) + '</label>' +
+      '<input id="conn-' + conn.id + '-' + f.key + '" type="' + f.type + '" class="text-input" dir="ltr" style="text-align:left;" value="' +
+      escapeHtml(conn.config[f.key] || '') + '" autocomplete="off" />').join('');
+    const actions = tpl.actions.map(a =>
+      '<button class="mini-btn" ' + (conn.enabled ? '' : 'disabled style="opacity:.5;"') +
+      ' onclick="runConnectorAction(\'' + conn.id + '\',\'' + a.id + '\')">' + a.label + '</button>').join('');
+    return '<div class="conn-card">' +
+      '<div class="conn-head"><strong>' + tpl.icon + ' ' + escapeHtml(conn.name) + '</strong>' +
+      '<label class="switch"><input type="checkbox" ' + (conn.enabled ? 'checked' : '') +
+      ' onchange="toggleConnector(\'' + conn.id + '\', this.checked)" /><span></span></label></div>' +
+      '<p class="conn-status">' + escapeHtml(tpl.hint) + '</p>' +
+      '<label class="field-label">اسم الموصل</label>' +
+      '<input id="conn-name-' + conn.id + '" class="text-input" value="' + escapeHtml(conn.name) + '" />' +
+      fields +
+      '<div style="display:flex;gap:6px;margin-top:10px;flex-wrap:wrap;">' +
+      '<button class="mini-btn" onclick="saveConnector(\'' + conn.id + '\')">💾 حفظ</button>' +
+      '<button class="mini-btn" onclick="testConnector(\'' + conn.id + '\')">🔌 اختبار الاتصال</button>' +
+      '<button class="mini-btn" style="color:var(--danger);" onclick="deleteConnector(\'' + conn.id + '\')">🗑️ حذف</button></div>' +
+      '<div class="conn-status">' + (conn.lastStatus
+        ? 'آخر اختبار: ' + escapeHtml(conn.lastTest) + ' — ' + escapeHtml(conn.lastStatus)
+        : 'لم يُختبر بعد') + '</div>' +
+      '<div style="display:flex;gap:6px;margin-top:8px;flex-wrap:wrap;">' + actions + '</div>' +
+      '<div id="conn-result-' + conn.id + '" style="margin-top:8px;"></div>' +
+      '</div>';
+  }).join('');
+}
+
+async function connectorCall(payload) {
+  if (!state.serverUrl) throw new Error('الموصلات تحتاج السيرفر، اربطه من تبويب الوكلاء أولاً');
+  const data = await serverRequest('/connector/call', {
+    method: 'POST', body: JSON.stringify(payload)
+  }, state.serverUrl, state.serverKey);
+  if (data.status === 401 || data.status === 403) {
+    throw new Error('رفضت الخدمة التوكن (' + data.status + '): غالباً انتهت صلاحيته أو تنقصه صلاحيات. جدّد التوكن من رابط الإرشاد في بطاقة الموصل ثم حدّثه هنا.');
+  }
+  if (!data.ok) {
+    const detail = data.data && (data.data.message || (data.data.error && (data.data.error.message || data.data.error)));
+    throw new Error('ردت الخدمة بخطأ HTTP ' + data.status + (detail ? ': ' + detail : ''));
+  }
+  return data;
+}
+function lastAssistantText() {
+  const last = [...state.messages].reverse().find(m => m.role === 'assistant');
+  return last ? last.content : '';
+}
+function showConnectorResult(conn, title, text) {
+  const box = document.getElementById('conn-result-' + conn.id);
+  const short = String(text).slice(0, 4000);
+  if (box) {
+    box.innerHTML = '<div style="background:var(--bg);border:1px solid var(--border);border-radius:10px;padding:10px;font-size:12.5px;line-height:1.8;white-space:pre-wrap;word-break:break-word;">' +
+      '<strong>' + escapeHtml(title) + '</strong>\n' + escapeHtml(short) + '</div>' +
+      '<button class="mini-btn" style="margin-top:6px;" onclick="insertConnectorResult(\'' + conn.id + '\')">💬 إدراج في المحادثة للتحليل</button>';
+  }
+  conn._lastResult = { title, text: String(text).slice(0, 20000) };
+}
+function insertConnectorResult(id) {
+  const conn = state.connectors.find(c => c.id === id);
+  if (!conn || !conn._lastResult) return toast('نفّذ إجراءً أولاً');
+  switchTab('chat');
+  callGeminiAgent('حلّل نتيجة الموصل التالية (' + conn._lastResult.title + ') ولخّص أهم ما فيها:\n\n' + conn._lastResult.text,
+    { webSearch: false });
+}
+function summarizeJson(data, max) {
+  const text = typeof data === 'string' ? data : JSON.stringify(data, null, 1);
+  return text.length > (max || 6000) ? text.slice(0, max || 6000) + '\n…(مقصوص)' : text;
+}
+
+// يبني طلب كل قالب/إجراء: {method,url,headers,body} + منسّق نتيجة
+function buildConnectorRequest(conn, actionId, arg) {
+  const c = conn.config || {};
+  const bearer = { Authorization: 'Bearer ' + (c.token || '') };
+  switch (conn.type) {
+    case 'github': {
+      const headers = Object.assign({ Accept: 'application/vnd.github+json' }, bearer);
+      if (actionId === 'repos') return { method: 'GET', headers, url: 'https://api.github.com/user/repos?per_page=20&sort=updated',
+        format: d => (d.data || []).map(r => '📦 ' + r.full_name + (r.private ? ' (خاص)' : '') + ' — ' + (r.description || '') + ' ⭐' + r.stargazers_count).join('\n') || 'لا مستودعات' };
+      if (actionId === 'issues') return { method: 'GET', headers, url: 'https://api.github.com/issues?per_page=20&state=open',
+        format: d => (d.data || []).map(i => '🐛 #' + i.number + ' ' + i.title + ' — ' + i.html_url).join('\n') || 'لا قضايا مفتوحة' };
+      return { method: 'GET', headers, url: 'https://api.github.com/user',
+        format: d => '👤 ' + d.data.login + ' — ' + (d.data.name || '') + '\nمستودعات عامة: ' + d.data.public_repos + ' • متابعون: ' + d.data.followers };
+    }
+    case 'notion':
+      return { method: 'POST', url: 'https://api.notion.com/v1/search',
+        headers: Object.assign({ 'Notion-Version': '2022-06-28' }, bearer),
+        body: { query: arg || '', page_size: 15 },
+        format: d => ((d.data && d.data.results) || []).map(p => {
+          const props = p.properties || {};
+          let title = p.id;
+          for (const k of Object.keys(props)) {
+            const v = props[k];
+            if (v && v.type === 'title' && v.title && v.title.length) { title = v.title.map(x => x.plain_text).join(''); break; }
+          }
+          return '📄 ' + title + ' — ' + (p.url || '');
+        }).join('\n') || 'لا نتائج (تأكد من مشاركة الصفحات مع الـIntegration)' };
+    case 'telegram':
+      return { method: 'POST', url: 'https://api.telegram.org/bot' + (c.token || '') + '/sendMessage',
+        headers: {}, body: { chat_id: c.chatId, text: String(arg || '').slice(0, 4000) },
+        format: () => '✅ أُرسلت الرسالة إلى Telegram' };
+    case 'webhook': {
+      const isSlack = /hooks\.slack\.com/.test(c.url || '');
+      return { method: 'POST', url: c.url || '', headers: {},
+        body: isSlack ? { text: String(arg || '').slice(0, 3500) } : { content: String(arg || '').slice(0, 1900) },
+        format: () => '✅ أُرسل إلى الـWebhook' };
+    }
+    case 'weather':
+      return { method: 'GET', headers: {},
+        url: 'https://api.openweathermap.org/data/2.5/weather?q=' + encodeURIComponent(arg || 'Aden') +
+          '&appid=' + encodeURIComponent(c.apiKey || '') + '&units=metric&lang=ar',
+        format: d => '🌤️ ' + d.data.name + ': ' + d.data.main.temp + '°م (محسوسة ' + d.data.main.feels_like +
+          '°م)، رطوبة ' + d.data.main.humidity + '%، ' +
+          ((d.data.weather && d.data.weather[0] && d.data.weather[0].description) || '') +
+          '، رياح ' + d.data.wind.speed + ' م/ث' };
+    case 'rest': {
+      const headers = {};
+      if (c.headerName && c.apiKey) headers[c.headerName] = c.apiKey;
+      const base = String(c.baseUrl || '').replace(/\/+$/, '');
+      return { method: 'GET', headers, url: base + (arg && arg.startsWith('/') ? arg : '/' + (arg || '')),
+        format: d => summarizeJson(d.data !== undefined ? d.data : d.text) };
+    }
+    case 'meta': {
+      const graph = 'https://graph.facebook.com/v21.0';
+      const tok = 'access_token=' + encodeURIComponent(c.token || '');
+      if (actionId === 'me') return { method: 'GET', headers: {}, url: graph + '/me?fields=id,name&' + tok,
+        format: d => '👤 ' + d.data.name + ' (ID: ' + d.data.id + ')' };
+      if (actionId === 'pages') return { method: 'GET', headers: {}, url: graph + '/me/accounts?fields=id,name,fan_count,instagram_business_account&' + tok,
+        format: d => ((d.data && d.data.data) || []).map(p => '📄 ' + p.name + ' (ID: ' + p.id + ') متابعون: ' +
+          (p.fan_count ?? '—') + (p.instagram_business_account ? ' • Instagram: ' + p.instagram_business_account.id : '')).join('\n') || 'لا صفحات' };
+      if (actionId === 'pagePosts') return { method: 'GET', headers: {},
+        url: graph + '/' + encodeURIComponent(arg) + '/posts?fields=message,created_time,permalink_url&limit=10&' + tok,
+        format: d => ((d.data && d.data.data) || []).map(p => '📰 ' + (p.created_time || '') + '\n' +
+          String(p.message || '(بدون نص)').slice(0, 300) + '\n' + (p.permalink_url || '')).join('\n\n') || 'لا منشورات' };
+      if (actionId === 'pageStats') return { method: 'GET', headers: {},
+        url: graph + '/' + encodeURIComponent(arg) + '?fields=name,fan_count,followers_count,talking_about_count&' + tok,
+        format: d => '📊 ' + d.data.name + '\nمعجبون: ' + (d.data.fan_count ?? '—') +
+          '\nمتابعون: ' + (d.data.followers_count ?? '—') + '\nيتحدثون عنها: ' + (d.data.talking_about_count ?? '—') };
+      return { method: 'GET', headers: {},
+        url: graph + '/' + encodeURIComponent(arg) + '/media?fields=caption,media_type,permalink,timestamp&limit=10&' + tok,
+        format: d => ((d.data && d.data.data) || []).map(m => '📸 ' + (m.timestamp || '') + ' ' + (m.media_type || '') +
+          '\n' + String(m.caption || '').slice(0, 200) + '\n' + (m.permalink || '')).join('\n\n') || 'لا وسائط' };
+    }
+    case 'google': {
+      if (actionId === 'gmail') return { method: 'GET', headers: bearer,
+        url: 'https://gmail.googleapis.com/gmail/v1/users/me/messages?maxResults=10' +
+          (arg ? '&q=' + encodeURIComponent(arg) : ''),
+        format: d => '📧 رسائل Gmail (معرّفات):\n' + (((d.data && d.data.messages) || []).map(m => '• ' + m.id).join('\n') || 'لا رسائل') +
+          '\nتقدير العدد: ' + ((d.data && d.data.resultSizeEstimate) ?? '—') };
+      if (actionId === 'drive') return { method: 'GET', headers: bearer,
+        url: 'https://www.googleapis.com/drive/v3/files?pageSize=15&orderBy=modifiedTime desc&fields=files(name,mimeType,modifiedTime,size)' +
+          (arg ? '&q=' + encodeURIComponent("name contains '" + arg.replace(/'/g, '') + "'") : ''),
+        format: d => (((d.data && d.data.files) || []).map(f => '📁 ' + f.name + ' — ' + f.mimeType + ' — ' + (f.modifiedTime || '')).join('\n') || 'لا ملفات') };
+      const now = new Date().toISOString();
+      return { method: 'GET', headers: bearer,
+        url: 'https://www.googleapis.com/calendar/v3/calendars/primary/events?maxResults=10&singleEvents=true&orderBy=startTime&timeMin=' + encodeURIComponent(now),
+        format: d => (((d.data && d.data.items) || []).map(e => '📅 ' + (e.summary || '(بدون عنوان)') + ' — ' +
+          ((e.start && (e.start.dateTime || e.start.date)) || '')).join('\n') || 'لا أحداث قادمة') };
+    }
+    case 'microsoft': {
+      const graph = 'https://graph.microsoft.com/v1.0';
+      if (actionId === 'me') return { method: 'GET', headers: bearer, url: graph + '/me',
+        format: d => '👤 ' + (d.data.displayName || '') + ' — ' + (d.data.mail || d.data.userPrincipalName || '') };
+      if (actionId === 'outlook') return { method: 'GET', headers: bearer,
+        url: graph + '/me/messages?$top=10&$select=subject,from,receivedDateTime,bodyPreview',
+        format: d => (((d.data && d.data.value) || []).map(m => '📧 ' + (m.subject || '(بدون موضوع)') +
+          '\nمن: ' + ((m.from && m.from.emailAddress && m.from.emailAddress.address) || '') + ' — ' + (m.receivedDateTime || '') +
+          '\n' + String(m.bodyPreview || '').slice(0, 160)).join('\n\n') || 'لا رسائل') };
+      if (actionId === 'onedrive') return { method: 'GET', headers: bearer,
+        url: graph + '/me/drive/root/children?$top=15&$select=name,size,lastModifiedDateTime,folder',
+        format: d => (((d.data && d.data.value) || []).map(f => (f.folder ? '📂 ' : '📁 ') + f.name +
+          ' — ' + (f.lastModifiedDateTime || '')).join('\n') || 'لا ملفات') };
+      const now = new Date().toISOString();
+      const later = new Date(Date.now() + 30 * 24 * 3600 * 1000).toISOString();
+      return { method: 'GET', headers: bearer,
+        url: graph + '/me/calendarView?startDateTime=' + encodeURIComponent(now) +
+          '&endDateTime=' + encodeURIComponent(later) + '&$top=10&$select=subject,start,end',
+        format: d => (((d.data && d.data.value) || []).map(e => '📅 ' + (e.subject || '(بدون عنوان)') +
+          ' — ' + ((e.start && e.start.dateTime) || '')).join('\n') || 'لا أحداث قادمة') };
+    }
+  }
+  throw new Error('موصل غير معروف');
+}
+
+function connectorArg(conn, actionId) {
+  const asks = {
+    'notion:search': 'كلمة البحث في Notion (اتركها فارغة لأحدث الصفحات):',
+    'telegram:sendCustom': 'نص الرسالة إلى Telegram:',
+    'weather:weather': 'اسم المدينة (مثال: Aden):',
+    'rest:get': 'مسار GET (مثال: /users/1):',
+    'meta:pagePosts': 'معرّف الصفحة Page ID (من إجراء «صفحاتي»):',
+    'meta:pageStats': 'معرّف الصفحة Page ID:',
+    'meta:ig': 'معرّف حساب Instagram Business (من إجراء «صفحاتي»):',
+    'google:gmail': 'بحث Gmail (اتركه فارغاً لآخر الرسائل):',
+    'google:drive': 'بحث Drive بالاسم (اتركه فارغاً لآخر الملفات):'
+  };
+  const key = conn.type + ':' + actionId;
+  if (actionId === 'sendLast') return lastAssistantText();
+  if (asks[key]) {
+    const v = prompt(asks[key], conn.type === 'weather' ? 'Aden' : '');
+    if (v === null) return null;
+    return v.trim();
+  }
+  return '';
+}
+
+async function runConnectorAction(id, actionId) {
+  const conn = state.connectors.find(c => c.id === id);
+  if (!conn || !conn.enabled) return;
+  saveConnector(id);
+  const arg = connectorArg(conn, actionId);
+  if (arg === null) return;
+  if ((actionId === 'sendLast' || actionId === 'sendCustom') && !arg) {
+    return toast('لا يوجد نص للإرسال بعد');
+  }
+  const tpl = CONNECTOR_TEMPLATES[conn.type];
+  const action = tpl.actions.find(a => a.id === actionId);
+  toast('⏳ جارٍ تنفيذ ' + (action ? action.label : actionId) + '...');
+  try {
+    const req = buildConnectorRequest(conn, actionId, arg);
+    const data = await connectorCall({ method: req.method, url: req.url, headers: req.headers, body: req.body });
+    const text = req.format(data);
+    showConnectorResult(conn, tpl.icon + ' ' + conn.name + ' — ' + (action ? action.label : actionId), text);
+    toast('تم تنفيذ إجراء الموصل ✅');
+  } catch (err) {
+    showConnectorResult(conn, '⚠️ ' + conn.name, err.message);
+    toast('⚠️ ' + err.message);
+  }
+}
+
+async function testConnector(id) {
+  const conn = state.connectors.find(c => c.id === id);
+  if (!conn) return;
+  saveConnector(id);
+  const testActions = {
+    github: 'me', notion: 'search', meta: 'me', google: 'gmail', microsoft: 'me'
+  };
+  conn.lastTest = new Date().toLocaleString('ar');
+  try {
+    if (conn.type === 'telegram') {
+      const data = await connectorCall({ method: 'GET', headers: {},
+        url: 'https://api.telegram.org/bot' + (conn.config.token || '') + '/getMe' });
+      conn.lastStatus = '✅ متصل: @' + ((data.data && data.data.result && data.data.result.username) || 'بوت');
+    } else if (conn.type === 'webhook') {
+      if (!/^https:\/\//.test(conn.config.url || '')) throw new Error('رابط Webhook يجب أن يبدأ بـhttps');
+      conn.lastStatus = '✅ الرابط مضبوط (يُختبر فعلياً عند الإرسال)';
+    } else if (conn.type === 'weather') {
+      const req = buildConnectorRequest(conn, 'weather', 'Aden');
+      const data = await connectorCall({ method: req.method, url: req.url, headers: req.headers });
+      conn.lastStatus = '✅ متصل: ' + req.format(data);
+    } else if (conn.type === 'rest') {
+      const req = buildConnectorRequest(conn, 'get', '/');
+      await connectorCall({ method: req.method, url: req.url, headers: req.headers });
+      conn.lastStatus = '✅ متصل بالخدمة';
+    } else {
+      const req = buildConnectorRequest(conn, testActions[conn.type], '');
+      const data = await connectorCall({ method: req.method, url: req.url, headers: req.headers, body: req.body });
+      conn.lastStatus = '✅ متصل: ' + String(req.format(data)).split('\n')[0].slice(0, 120);
+    }
+  } catch (err) {
+    conn.lastStatus = '⚠️ ' + err.message;
+  }
+  persist(); renderAll();
+  toast(conn.lastStatus);
 }
 
 renderAll();

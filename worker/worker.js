@@ -32,6 +32,7 @@ function cfg(env) {
     databaseUrl: String(env.DATABASE_URL || '').trim(),
     authSecret: String(env.AUTH_SECRET || '').trim(),
     maxBodyBytes: num(env.MAX_BODY_BYTES, 1048576),
+    chatMaxBytes: num(env.CHAT_MAX_BYTES, 8388608),
     syncMaxBytes: num(env.SYNC_MAX_BYTES, 5242880),
     providerTimeoutMs: num(env.PROVIDER_TIMEOUT_MS, 120000),
     dbTimeoutMs: num(env.DB_TIMEOUT_MS, 15000),
@@ -530,7 +531,7 @@ async function handleLogin(c, db, request) {
 }
 
 // مفاتيح البيانات المسموح بمزامنتها فقط — لا مفاتيح API ولا توكنات أبداً
-const SYNC_KEYS = ['agents', 'messages', 'tasks', 'memory', 'activeAgentId', 'teamMode', 'provider', 'model'];
+const SYNC_KEYS = ['agents', 'messages', 'conversations', 'activeConversationId', 'tasks', 'memory', 'activeAgentId', 'teamMode', 'provider', 'model', 'generation', 'theme', 'fontScale', 'autoTts'];
 function sanitizeSyncData(data) {
   if (!data || typeof data !== 'object' || Array.isArray(data)) return null;
   const out = {};
@@ -600,7 +601,129 @@ function joinUrl(base, path) {
   return String(base).replace(/\/+$/, '') + path;
 }
 
-async function callProvider(env, c, provider, model, system, messages) {
+
+/* ------------------------------------------------------------------ */
+/* مرفقات الصور وإعدادات التوليد وبحث الويب                             */
+/* ------------------------------------------------------------------ */
+const VISION_PROVIDERS = ['gemini', 'anthropic', 'openai', 'openrouter', 'xai'];
+const IMAGE_MIMES = ['image/png', 'image/jpeg', 'image/webp', 'image/gif'];
+const MAX_ATTACHMENTS = 4;
+const MAX_ATTACHMENT_B64 = 2800000; // ~2MB لكل صورة
+
+function normalizeAttachments(input) {
+  if (input === undefined || input === null) return [];
+  if (!Array.isArray(input)) {
+    throw Object.assign(new Error('حقل attachments يجب أن يكون مصفوفة صور'), { status: 400 });
+  }
+  if (input.length > MAX_ATTACHMENTS) {
+    throw Object.assign(new Error(`الحد الأقصى ${MAX_ATTACHMENTS} صور مرفقة في الرسالة الواحدة`), { status: 400 });
+  }
+  return input.map((a, i) => {
+    const mimeType = String((a && (a.mimeType || a.mime_type)) || '').toLowerCase();
+    const data = String((a && a.data) || '').replace(/^data:[^;]+;base64,/, '');
+    if (!IMAGE_MIMES.includes(mimeType)) {
+      throw Object.assign(new Error(`نوع الصورة المرفقة ${i + 1} غير مدعوم (المسموح: PNG وJPEG وWebP وGIF)`), { status: 400 });
+    }
+    if (!data || !/^[A-Za-z0-9+/=]+$/.test(data)) {
+      throw Object.assign(new Error(`بيانات الصورة المرفقة ${i + 1} غير صالحة`), { status: 400 });
+    }
+    if (data.length > MAX_ATTACHMENT_B64) {
+      throw Object.assign(new Error(`الصورة المرفقة ${i + 1} كبيرة جداً (الحد نحو 2MB)`), { status: 413 });
+    }
+    return { mimeType, data };
+  });
+}
+
+function normalizeGeneration(input) {
+  const g = (input && typeof input === 'object') ? input : {};
+  let temperature = Number(g.temperature);
+  if (!Number.isFinite(temperature)) temperature = undefined;
+  else temperature = Math.min(2, Math.max(0, temperature));
+  let maxTokens = parseInt(g.maxTokens, 10);
+  if (!Number.isFinite(maxTokens)) maxTokens = undefined;
+  else maxTokens = Math.min(8192, Math.max(64, maxTokens));
+  return { temperature, maxTokens };
+}
+
+function validateCallOptions(provider, options) {
+  if (options.attachments && options.attachments.length && !VISION_PROVIDERS.includes(provider.id)) {
+    throw Object.assign(
+      new Error(`المزود ${provider.name} لا يدعم تحليل الصور المرفقة هنا؛ اختر Gemini أو OpenAI أو Claude أو OpenRouter أو xAI`),
+      { status: 400 }
+    );
+  }
+  if (options.webSearch && provider.type !== 'gemini') {
+    throw Object.assign(
+      new Error('بحث الويب الحي متاح حالياً مع مزود Gemini فقط؛ اختر Gemini أو أوقف مفتاح البحث'),
+      { status: 400 }
+    );
+  }
+}
+
+/* ------------------------------------------------------------------ */
+/* قراءة رابط مع حماية SSRF                                            */
+/* ------------------------------------------------------------------ */
+function isPrivateHost(hostname) {
+  const host = String(hostname || '').toLowerCase().replace(/^\[|\]$/g, '');
+  if (!host) return true;
+  if (host === 'localhost' || host.endsWith('.localhost') || host.endsWith('.local') ||
+      host.endsWith('.internal') || host.endsWith('.home.arpa')) return true;
+  if (host === '::1' || host.startsWith('fe80:') || host.startsWith('fc') && host.includes(':') ||
+      host.startsWith('fd') && host.includes(':')) return true;
+  const m = host.match(/^(\d{1,3})\.(\d{1,3})\.(\d{1,3})\.(\d{1,3})$/);
+  if (m) {
+    const [a, b] = [Number(m[1]), Number(m[2])];
+    if (a === 0 || a === 10 || a === 127 || a >= 224) return true;
+    if (a === 169 && b === 254) return true;
+    if (a === 172 && b >= 16 && b <= 31) return true;
+    if (a === 192 && b === 168) return true;
+    if (a === 100 && b >= 64 && b <= 127) return true;
+    if (a === 192 && b === 0) return true;
+    if (a === 198 && (b === 18 || b === 19)) return true;
+  }
+  // أسماء بلا نقطة (داخلية عادة) مرفوضة
+  if (!host.includes('.') && !host.includes(':')) return true;
+  return false;
+}
+
+function validatePublicUrl(raw) {
+  let u;
+  try { u = new URL(String(raw || '').trim()); }
+  catch { throw Object.assign(new Error('الرابط غير صالح'), { status: 400 }); }
+  if (u.protocol !== 'http:' && u.protocol !== 'https:') {
+    throw Object.assign(new Error('يُسمح بروابط http وhttps فقط'), { status: 400 });
+  }
+  if (u.username || u.password) {
+    throw Object.assign(new Error('الروابط التي تحتوي بيانات دخول غير مسموحة'), { status: 400 });
+  }
+  if (isPrivateHost(u.hostname)) {
+    throw Object.assign(new Error('هذا الرابط يشير إلى عنوان خاص أو محلي، وهو محظور لأسباب أمنية'), { status: 400 });
+  }
+  return u;
+}
+
+function htmlToText(html) {
+  const titleMatch = String(html).match(/<title[^>]*>([\s\S]*?)<\/title>/i);
+  const decode = (t) => t
+    .replace(/&nbsp;/gi, ' ').replace(/&amp;/gi, '&').replace(/&lt;/gi, '<')
+    .replace(/&gt;/gi, '>').replace(/&quot;/gi, '"').replace(/&#39;|&apos;/gi, "'")
+    .replace(/&#(\d+);/g, (_, n) => { try { return String.fromCodePoint(Number(n)); } catch { return ''; } });
+  let text = String(html)
+    .replace(/<script[\s\S]*?<\/script>/gi, ' ')
+    .replace(/<style[\s\S]*?<\/style>/gi, ' ')
+    .replace(/<noscript[\s\S]*?<\/noscript>/gi, ' ')
+    .replace(/<!--[\s\S]*?-->/g, ' ')
+    .replace(/<\/(p|div|section|article|li|h[1-6]|tr|blockquote)>/gi, '\n')
+    .replace(/<br\s*\/?>/gi, '\n')
+    .replace(/<[^>]+>/g, ' ');
+  text = decode(text).replace(/[ \t]+/g, ' ').replace(/\n\s*\n+/g, '\n\n').trim();
+  return { title: titleMatch ? decode(titleMatch[1]).replace(/\s+/g, ' ').trim() : '', text };
+}
+
+async function callProvider(env, c, provider, model, system, messages, options) {
+  options = options || {};
+  const attachments = options.attachments || [];
+  const generation = options.generation || {};
   const key = providerKey(env, provider);
 
   if (provider.type === 'gemini') {
@@ -610,8 +733,19 @@ async function callProvider(env, c, provider, model, system, messages) {
         role: m.role === 'assistant' ? 'model' : 'user',
         parts: [{ text: m.content }]
       }));
+    if (attachments.length && contents.length) {
+      const lastUser = [...contents].reverse().find(cn => cn.role === 'user') || contents[contents.length - 1];
+      for (const a of attachments) {
+        lastUser.parts.push({ inline_data: { mime_type: a.mimeType, data: a.data } });
+      }
+    }
     const body = { contents };
     if (system) body.system_instruction = { parts: [{ text: system }] };
+    if (options.webSearch) body.tools = [{ google_search: {} }];
+    const genCfg = {};
+    if (generation.temperature !== undefined) genCfg.temperature = generation.temperature;
+    if (generation.maxTokens !== undefined) genCfg.maxOutputTokens = generation.maxTokens;
+    if (Object.keys(genCfg).length) body.generationConfig = genCfg;
     const data = await fetchJson(env, c,
       joinUrl(provider.baseUrl, `/models/${encodeURIComponent(model)}:generateContent`),
       {
@@ -625,14 +759,31 @@ async function callProvider(env, c, provider, model, system, messages) {
       data.candidates[0].content && data.candidates[0].content.parts) || [];
     const text = parts.map(p => p.text || '').join('\n').trim();
     if (!text) throw new Error(`رد فارغ من المزود ${provider.name}`);
-    return text;
+    const chunks = (data.candidates && data.candidates[0] &&
+      data.candidates[0].groundingMetadata &&
+      data.candidates[0].groundingMetadata.groundingChunks) || [];
+    const sources = chunks
+      .filter(ch => ch && ch.web && ch.web.uri)
+      .map(ch => ({ title: ch.web.title || ch.web.uri, uri: ch.web.uri }));
+    return { text, sources };
   }
 
   if (provider.type === 'anthropic') {
     const msgs = messages
       .filter(m => m.role === 'user' || m.role === 'assistant')
       .map(m => ({ role: m.role, content: m.content }));
-    const body = { model, max_tokens: 4096, messages: msgs };
+    if (attachments.length && msgs.length) {
+      const lastUser = [...msgs].reverse().find(m => m.role === 'user') || msgs[msgs.length - 1];
+      lastUser.content = [
+        ...attachments.map(a => ({
+          type: 'image',
+          source: { type: 'base64', media_type: a.mimeType, data: a.data }
+        })),
+        { type: 'text', text: String(lastUser.content) }
+      ];
+    }
+    const body = { model, max_tokens: generation.maxTokens || 4096, messages: msgs };
+    if (generation.temperature !== undefined) body.temperature = Math.min(1, generation.temperature);
     if (system) body.system = system;
     const data = await fetchJson(env, c, joinUrl(provider.baseUrl, '/messages'), {
       method: 'POST',
@@ -649,19 +800,33 @@ async function callProvider(env, c, provider, model, system, messages) {
       .join('\n')
       .trim();
     if (!text) throw new Error(`رد فارغ من المزود ${provider.name}`);
-    return text;
+    return { text, sources: [] };
   }
 
   // OpenAI-compatible
   const msgs = [];
   if (system) msgs.push({ role: 'system', content: system });
   for (const m of messages) msgs.push({ role: m.role, content: m.content });
+  if (attachments.length && msgs.length) {
+    const lastUser = [...msgs].reverse().find(m => m.role === 'user') || msgs[msgs.length - 1];
+    lastUser.content = [
+      { type: 'text', text: String(lastUser.content) },
+      ...attachments.map(a => ({
+        type: 'image_url',
+        image_url: { url: `data:${a.mimeType};base64,${a.data}` }
+      }))
+    ];
+  }
   const headers = { 'Content-Type': 'application/json' };
   if (key) headers.Authorization = `Bearer ${key}`;
   const data = await fetchJson(env, c, joinUrl(provider.baseUrl, '/chat/completions'), {
     method: 'POST',
     headers,
-    body: JSON.stringify({ model, messages: msgs })
+    body: JSON.stringify({
+        model, messages: msgs,
+        ...(generation.temperature !== undefined ? { temperature: generation.temperature } : {}),
+        ...(generation.maxTokens !== undefined ? { max_tokens: generation.maxTokens } : {})
+      })
   }, provider);
   const choice = data.choices && data.choices[0];
   let content = choice && choice.message ? choice.message.content : '';
@@ -670,7 +835,7 @@ async function callProvider(env, c, provider, model, system, messages) {
   }
   const text = String(content || '').trim();
   if (!text) throw new Error(`رد فارغ من المزود ${provider.name}`);
-  return text;
+  return { text, sources: [] };
 }
 
 function resolveProvider(env, list, requestedId) {
@@ -722,7 +887,7 @@ const FORMAT_INSTRUCTION = `
 </tasks>`;
 
 async function handleChat(env, c, list, request) {
-  const body = await readBody(request, c.maxBodyBytes);
+  const body = await readBody(request, c.chatMaxBytes);
   const messages = normalizeMessages(body.messages);
   if (!messages) return errorResponse(400, 'يلزم حقل messages: مصفوفة غير فارغة من {role, content}');
 
@@ -743,12 +908,19 @@ async function handleChat(env, c, list, request) {
   if (body.format !== false) systemParts.push(FORMAT_INSTRUCTION);
   const system = systemParts.join('\n\n') || undefined;
 
-  const text = await callProvider(env, c, provider, model, system, messages);
+  const options = {
+    attachments: normalizeAttachments(body.attachments),
+    webSearch: body.webSearch === true,
+    generation: normalizeGeneration(body.generation)
+  };
+  validateCallOptions(provider, options);
+  const result = await callProvider(env, c, provider, model, system, messages, options);
   return jsonResponse(200, {
     provider: provider.id,
     model,
     agentId: agent ? agent.id : null,
-    text
+    text: result.text,
+    sources: result.sources || []
   });
 }
 
@@ -784,7 +956,7 @@ async function handleTeam(env, c, list, request) {
       `\n\n[وضع فريق الوكلاء]: أنت العضو ${i + 1} من ${team.length} في فريق يعمل على هدف واحد. ركّز على تخصصك، وابنِ على مخرجات زملائك السابقين دون تكرارها، وأكمل ما ينقصها.${previous}` +
       FORMAT_INSTRUCTION;
     try {
-      const text = await callProvider(env, c, provider, model, system, [{ role: 'user', content: goal }]);
+      const text = (await callProvider(env, c, provider, model, system, [{ role: 'user', content: goal }], { generation: normalizeGeneration(body.generation) })).text;
       results.push({
         agentId: agent.id, name: agent.name, icon: agent.icon,
         provider: provider.id, model, text
@@ -811,9 +983,9 @@ async function handleTeam(env, c, list, request) {
       `\n\n[مخرجات جميع أعضاء الفريق]:\n${allOutputs}\n\n[مهمتك الآن]: اكتب الخلاصة الموحدة للفريق: أهم النتائج المتفق عليها، ثم الخطوات التالية العملية مرتبة بالأولوية، دون تكرار كل التفاصيل.` +
       FORMAT_INSTRUCTION;
     try {
-      summary = await callProvider(env, c, provider, model, summarySystem, [
+      summary = (await callProvider(env, c, provider, model, summarySystem, [
         { role: 'user', content: 'لخّص عمل الفريق على الهدف التالي: ' + goal }
-      ]);
+      ], { generation: normalizeGeneration(body.generation) })).text;
     } catch (err) {
       summary = '## خلاصة الفريق\n' + outputs
         .map(o => '- **' + o.agent.name + ':** ' +
@@ -826,6 +998,239 @@ async function handleTeam(env, c, list, request) {
   }
 
   return jsonResponse(200, { goal, provider: provider.id, model, results, summary });
+}
+
+
+/* ------------------------------------------------------------------ */
+/* توليد الصور وقراءة الروابط                                           */
+/* ------------------------------------------------------------------ */
+async function handleImage(env, c, list, request) {
+  const body = await readBody(request, c.maxBodyBytes);
+  const prompt = String(body.prompt || '').trim();
+  if (!prompt) return errorResponse(400, 'يلزم حقل prompt: وصف الصورة المطلوبة');
+  if (prompt.length > 4000) return errorResponse(400, 'وصف الصورة طويل جداً (الحد 4000 حرف)');
+  const gemini = findProvider(list, 'gemini');
+  const key = providerKey(env, gemini);
+  if (!key) {
+    return errorResponse(400, 'توليد الصور يحتاج مفتاح Gemini على السيرفر: اضبط متغير البيئة GEMINI_API_KEY ثم أعد النشر');
+  }
+  const model = String(body.model || env.GEMINI_IMAGE_MODEL || 'gemini-2.5-flash-image');
+  const data = await fetchJson(env, c,
+    joinUrl(gemini.baseUrl, `/models/${encodeURIComponent(model)}:generateContent`),
+    {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', 'x-goog-api-key': key },
+      body: JSON.stringify({
+        contents: [{ role: 'user', parts: [{ text: prompt }] }],
+        generationConfig: { responseModalities: ['TEXT', 'IMAGE'] }
+      })
+    },
+    gemini
+  );
+  const parts = (data.candidates && data.candidates[0] &&
+    data.candidates[0].content && data.candidates[0].content.parts) || [];
+  let image = null;
+  const texts = [];
+  for (const p of parts) {
+    const inline = p.inlineData || p.inline_data;
+    if (inline && inline.data && !image) {
+      image = { mimeType: inline.mimeType || inline.mime_type || 'image/png', data: inline.data };
+    }
+    if (p.text) texts.push(p.text);
+  }
+  if (!image) {
+    throw new Error('لم يعيد نموذج Gemini صورة لهذا الوصف، جرّب وصفاً آخر أو تحقق من اسم نموذج الصور GEMINI_IMAGE_MODEL');
+  }
+  return jsonResponse(200, { provider: 'gemini', model, image, text: texts.join('\n').trim() });
+}
+
+async function handleFetchUrl(env, c, request) {
+  const body = await readBody(request, c.maxBodyBytes);
+  let url = validatePublicUrl(body.url);
+  const MAX_BYTES = 1048576;
+  const MAX_TEXT = 20000;
+  for (let hop = 0; hop <= 3; hop++) {
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), 15000);
+    let resp;
+    try {
+      resp = await fetch(url.toString(), {
+        redirect: 'manual',
+        headers: { 'User-Agent': 'AIAgentWorkspace/1.4 (+link reader)', 'Accept': 'text/html,text/plain,application/json' },
+        signal: controller.signal
+      });
+    } catch (err) {
+      if (err && err.name === 'AbortError') {
+        return errorResponse(504, 'انتهت مهلة جلب الرابط (15 ثانية)');
+      }
+      return errorResponse(502, 'تعذر جلب الرابط: ' + sanitize(env, c, err && err.message));
+    } finally {
+      clearTimeout(timer);
+    }
+    if ([301, 302, 303, 307, 308].includes(resp.status)) {
+      const loc = resp.headers.get('location');
+      if (!loc || hop === 3) return errorResponse(502, 'إعادة توجيه كثيرة أو غير صالحة من الرابط');
+      url = validatePublicUrl(new URL(loc, url).toString());
+      continue;
+    }
+    if (!resp.ok) return errorResponse(502, `رد الموقع بخطأ HTTP ${resp.status} عند جلب الرابط`);
+    const type = (resp.headers.get('content-type') || '').toLowerCase();
+    if (type && !/(text\/html|text\/plain|application\/json|application\/xhtml)/.test(type)) {
+      return errorResponse(400, 'نوع محتوى الرابط غير مدعوم للقراءة النصية: ' + type.split(';')[0]);
+    }
+    const reader = resp.body && resp.body.getReader ? resp.body.getReader() : null;
+    let raw = '';
+    if (reader) {
+      const decoder = new TextDecoder();
+      let total = 0;
+      for (;;) {
+        const { done, value } = await reader.read();
+        if (done) break;
+        total += value.length;
+        if (total > MAX_BYTES) {
+          try { await reader.cancel(); } catch { /* تجاهل */ }
+          return errorResponse(413, 'محتوى الرابط أكبر من الحد المسموح (1MB)');
+        }
+        raw += decoder.decode(value, { stream: true });
+      }
+      raw += decoder.decode();
+    } else {
+      raw = await resp.text();
+      if (new TextEncoder().encode(raw).length > MAX_BYTES) {
+        return errorResponse(413, 'محتوى الرابط أكبر من الحد المسموح (1MB)');
+      }
+    }
+    const isHtml = /text\/html|application\/xhtml/.test(type) || /<html[\s>]/i.test(raw.slice(0, 2000));
+    const parsed = isHtml ? htmlToText(raw) : { title: '', text: raw.trim() };
+    if (!parsed.text) return errorResponse(422, 'لم يُستخرج نص مقروء من هذا الرابط');
+    const truncated = parsed.text.length > MAX_TEXT;
+    return jsonResponse(200, {
+      url: url.toString(),
+      title: parsed.title,
+      text: truncated ? parsed.text.slice(0, MAX_TEXT) : parsed.text,
+      truncated
+    });
+  }
+  return errorResponse(502, 'تعذر جلب الرابط');
+}
+
+
+/* ------------------------------------------------------------------ */
+/* الموصلات: تنفيذ طلب HTTPS لوجهة موصل مع حماية SSRF صارمة            */
+/* بيانات الاعتماد تصل من التطبيق في كل طلب ولا تُحفظ ولا تُسجَّل هنا.  */
+/* ------------------------------------------------------------------ */
+async function handleConnectorCall(env, c, request) {
+  const body = await readBody(request, c.chatMaxBytes);
+  const method = String(body.method || 'GET').toUpperCase();
+  if (!['GET', 'POST', 'PUT', 'PATCH', 'DELETE'].includes(method)) {
+    return errorResponse(400, 'طريقة الطلب غير مدعومة للموصل');
+  }
+  let url;
+  try { url = new URL(String(body.url || '').trim()); }
+  catch { return errorResponse(400, 'رابط الموصل غير صالح'); }
+  if (url.protocol !== 'https:') {
+    return errorResponse(400, 'الموصلات تعمل عبر https فقط لأسباب أمنية');
+  }
+  if (url.username || url.password) {
+    return errorResponse(400, 'روابط الموصلات التي تحتوي بيانات دخول غير مسموحة');
+  }
+  if (isPrivateHost(url.hostname)) {
+    return errorResponse(400, 'وجهة الموصل تشير إلى عنوان خاص أو محلي، وهي محظورة لأسباب أمنية');
+  }
+  const headers = {};
+  if (body.headers && typeof body.headers === 'object' && !Array.isArray(body.headers)) {
+    const entries = Object.entries(body.headers);
+    if (entries.length > 20) return errorResponse(400, 'عدد ترويسات الموصل كبير جداً');
+    for (const [k, v] of entries) {
+      const name = String(k).trim();
+      if (!/^[A-Za-z0-9-]+$/.test(name)) return errorResponse(400, 'اسم ترويسة غير صالح: ' + name);
+      if (/^(host|content-length|connection|cf-|x-forwarded)/i.test(name)) {
+        return errorResponse(400, 'ترويسة محظورة للموصلات: ' + name);
+      }
+      headers[name] = String(v).slice(0, 4000);
+    }
+  }
+  let payload;
+  if (method !== 'GET' && body.body !== undefined && body.body !== null) {
+    payload = typeof body.body === 'string' ? body.body : JSON.stringify(body.body);
+    if (new TextEncoder().encode(payload).length > 262144) {
+      return errorResponse(413, 'جسم طلب الموصل أكبر من الحد المسموح (256KB)');
+    }
+    if (!Object.keys(headers).some(h => h.toLowerCase() === 'content-type')) {
+      headers['Content-Type'] = 'application/json';
+    }
+  }
+  const MAX_RESP = 262144;
+  const MAX_TEXT = 60000;
+  let current = url;
+  for (let hop = 0; hop <= 3; hop++) {
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), 20000);
+    let resp;
+    try {
+      resp = await fetch(current.toString(), {
+        method: hop === 0 ? method : 'GET',
+        headers,
+        body: hop === 0 ? payload : undefined,
+        redirect: 'manual',
+        signal: controller.signal
+      });
+    } catch (err) {
+      if (err && err.name === 'AbortError') {
+        return errorResponse(504, 'انتهت مهلة الاتصال بالموصل (20 ثانية)');
+      }
+      return errorResponse(502, 'تعذر الاتصال بالموصل: ' + sanitize(env, c, err && err.message));
+    } finally {
+      clearTimeout(timer);
+    }
+    if ([301, 302, 303, 307, 308].includes(resp.status)) {
+      const loc = resp.headers.get('location');
+      if (!loc || hop === 3) return errorResponse(502, 'إعادة توجيه كثيرة أو غير صالحة من الموصل');
+      let next;
+      try { next = new URL(loc, current); }
+      catch { return errorResponse(502, 'رابط إعادة التوجيه من الموصل غير صالح'); }
+      if (next.protocol !== 'https:' || next.username || next.password || isPrivateHost(next.hostname)) {
+        return errorResponse(400, 'حُظرت إعادة توجيه الموصل إلى عنوان غير آمن');
+      }
+      current = next;
+      continue;
+    }
+    const reader = resp.body && resp.body.getReader ? resp.body.getReader() : null;
+    let raw = '';
+    let truncated = false;
+    if (reader) {
+      const decoder = new TextDecoder();
+      let total = 0;
+      for (;;) {
+        const { done, value } = await reader.read();
+        if (done) break;
+        total += value.length;
+        if (total > MAX_RESP) {
+          truncated = true;
+          raw += decoder.decode(value.slice(0, Math.max(0, MAX_RESP - (total - value.length))), { stream: true });
+          try { await reader.cancel(); } catch { /* تجاهل */ }
+          break;
+        }
+        raw += decoder.decode(value, { stream: true });
+      }
+      raw += decoder.decode();
+    } else {
+      raw = await resp.text();
+      if (raw.length > MAX_RESP) { truncated = true; raw = raw.slice(0, MAX_RESP); }
+    }
+    let data = null;
+    try { data = JSON.parse(raw); } catch { /* نص */ }
+    const text = data === null ? raw : undefined;
+    return jsonResponse(200, {
+      status: resp.status,
+      ok: resp.ok,
+      contentType: resp.headers.get('content-type') || '',
+      data: data === null ? undefined : data,
+      text: text !== undefined && text.length > MAX_TEXT ? text.slice(0, MAX_TEXT) : text,
+      truncated: truncated || (text !== undefined && text.length > MAX_TEXT)
+    });
+  }
+  return errorResponse(502, 'تعذر تنفيذ طلب الموصل');
 }
 
 /* ------------------------------------------------------------------ */
@@ -1187,7 +1592,7 @@ export default {
         return jsonResponse(200, {
           ok: true,
           service: 'ai-agent-workspace-server',
-          version: '1.3.0',
+          version: '1.4.0',
           runtime: 'cloudflare-worker',
           providersConfigured: list.filter(p => isConfigured(env, p)).map(p => p.id),
           storage: c.databaseUrl ? 'neon-postgres' : 'none',
@@ -1282,8 +1687,11 @@ export default {
       }
       if (request.method === 'POST' && path === '/chat') return await handleChat(env, c, list, request);
       if (request.method === 'POST' && path === '/team') return await handleTeam(env, c, list, request);
+      if (request.method === 'POST' && path === '/image') return await handleImage(env, c, list, request);
+      if (request.method === 'POST' && path === '/fetch-url') return await handleFetchUrl(env, c, request);
+      if (request.method === 'POST' && path === '/connector/call') return await handleConnectorCall(env, c, request);
 
-      return errorResponse(404, 'نقطة نهاية غير موجودة. المتاح: GET /admin, GET /health, GET /providers, GET /agents, POST /chat, POST /team, POST /auth/register, POST /auth/login, GET /auth/me, GET/PUT /sync');
+      return errorResponse(404, 'نقطة نهاية غير موجودة. المتاح: GET /admin, GET /health, GET /providers, GET /agents, POST /chat, POST /team, POST /image, POST /fetch-url, POST /connector/call, POST /auth/register, POST /auth/login, GET /auth/me, GET/PUT /sync');
     } catch (err) {
       const status = (err && err.status) || 502;
       return errorResponse(status, sanitize(env || {}, c, err && err.message) || 'خطأ داخلي في السيرفر');

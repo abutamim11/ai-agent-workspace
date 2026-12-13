@@ -1,0 +1,1 @@
+{"description":"سيرفر تطبيق الوكيل الذكي: يربط التطبيق بجميع مزودي الذكاء الاصطناعي","engines":{"node":">=18"},"main":"server.js","name":"ai-agent-workspace-server","private":true,"scripts":{"start":"node server.js"},"version":"1.2.0"}

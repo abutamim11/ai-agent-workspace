@@ -412,7 +412,39 @@
 
   <section id="view-settings" class="view">
     <div class="section-card">
-      <h3>🔑 إعداد مفتاح Gemini API</h3>
+      <h3>🖥️ السيرفر (ربط جميع مزودي الذكاء الاصطناعي)</h3>
+      <p style="font-size:12.5px; color:var(--muted); line-height:1.7; margin-top:6px;">
+        إن ضبطت رابط السيرفر عمل الإرسال الفردي وفريق الوكلاء عبره بالمزود المختار
+        (Gemini، OpenAI، Claude، DeepSeek، Groq، OpenRouter، xAI، Mistral، Together، Ollama)
+        دون حاجة لمفتاح Gemini على الهاتف. وإن تركته فارغاً عمل التطبيق مباشرة بمفتاح Gemini أدناه.
+      </p>
+      <label class="field-label">رابط السيرفر</label>
+      <input id="serverUrlInput" class="text-input" dir="ltr" style="text-align:left;" placeholder="https://your-server.example.com" />
+      <label class="field-label">مفتاح السيرفر (SERVER_API_KEY)</label>
+      <input id="serverKeyInput" type="password" class="text-input" dir="ltr" style="text-align:left;" placeholder="مفتاح حماية السيرفر" />
+      <label class="field-label">مزود الذكاء الاصطناعي</label>
+      <select id="providerSelect" class="text-input">
+        <option value="">تلقائي (أول مزود مهيأ على السيرفر)</option>
+        <option value="gemini">Google Gemini</option>
+        <option value="openai">OpenAI</option>
+        <option value="anthropic">Anthropic Claude</option>
+        <option value="deepseek">DeepSeek</option>
+        <option value="groq">Groq</option>
+        <option value="openrouter">OpenRouter</option>
+        <option value="xai">xAI Grok</option>
+        <option value="mistral">Mistral</option>
+        <option value="together">Together AI</option>
+        <option value="ollama">Ollama (محلي)</option>
+      </select>
+      <div style="display:flex; gap:8px; margin-top:10px;">
+        <button class="icon-btn" style="flex:1; justify-content:center; padding:10px;" onclick="testServerConnection()">اختبار الاتصال 🔌</button>
+        <button class="icon-btn primary" style="flex:1; justify-content:center; padding:10px;" onclick="saveServerConfig()">حفظ إعدادات السيرفر ✅</button>
+      </div>
+      <div id="serverStatus" style="font-size:12.5px; margin-top:10px; line-height:1.8; color:var(--muted);"></div>
+    </div>
+
+    <div class="section-card">
+      <h3>🔑 إعداد مفتاح Gemini API (الوضع المباشر دون سيرفر)</h3>
       <label class="field-label">مفتاح Google AI Studio (يُحفظ محلياً على جهازك فقط)</label>
       <input id="apiKeyInput" type="password" class="text-input" placeholder="AIzaSy..." />
       <label class="field-label">النموذج</label>
@@ -523,6 +555,9 @@ let state = {
   tasks: JSON.parse(localStorage.getItem('agent_tasks') || '[]'),
   memory: JSON.parse(localStorage.getItem('agent_memory') || '[]'),
   currentTab: 'chat',
+  serverUrl: localStorage.getItem('agent_server_url') || '',
+  serverKey: localStorage.getItem('agent_server_key') || '',
+  provider: localStorage.getItem('agent_provider') || '',
   teamMode: localStorage.getItem('agent_team_mode') === '1',
   busy: false
 };
@@ -536,6 +571,9 @@ function persist() {
   localStorage.setItem('agent_tasks', JSON.stringify(state.tasks));
   localStorage.setItem('agent_memory', JSON.stringify(state.memory));
   localStorage.setItem('agent_team_mode', state.teamMode ? '1' : '0');
+  localStorage.setItem('agent_server_url', state.serverUrl);
+  localStorage.setItem('agent_server_key', state.serverKey);
+  localStorage.setItem('agent_provider', state.provider);
 }
 
 function getActiveAgent() {
@@ -610,11 +648,14 @@ function renderAll() {
   const agent = getActiveAgent();
   document.getElementById('hdrIcon').textContent = state.teamMode ? '👥' : agent.icon;
   document.getElementById('hdrName').textContent = state.teamMode ? 'فريق الوكلاء' : agent.name;
-  document.getElementById('hdrStatus').textContent = state.apiKey
+  const connected = Boolean(state.serverUrl || state.apiKey);
+  document.getElementById('hdrStatus').textContent = connected
     ? (state.busy
         ? (state.teamMode ? 'الفريق يعمل الآن بالتتابع...' : 'يفكر وينفذ الآن...')
-        : (state.teamMode ? state.agents.length + ' وكلاء مرتبطين • اضغط للإعدادات' : 'متصل • اضغط لتبديل الوكيل'))
-    : '⚠️ اضغط هنا لإدخال مفتاح Gemini API';
+        : (state.serverUrl
+            ? 'متصل بالسيرفر 🖥️' + (state.provider ? ' • ' + state.provider : ' • مزود تلقائي')
+            : (state.teamMode ? state.agents.length + ' وكلاء مرتبطين • اضغط للإعدادات' : 'متصل • اضغط لتبديل الوكيل')))
+    : '⚠️ اضغط هنا لربط السيرفر أو إدخال مفتاح Gemini';
 
   const teamBtnC = document.getElementById('teamToggleComposer');
   teamBtnC.classList.toggle('on', state.teamMode);
@@ -636,6 +677,9 @@ function renderAll() {
 
   document.getElementById('apiKeyInput').value = state.apiKey;
   document.getElementById('modelSelect').value = state.model;
+  document.getElementById('serverUrlInput').value = state.serverUrl;
+  document.getElementById('serverKeyInput').value = state.serverKey;
+  document.getElementById('providerSelect').value = state.provider;
 
   const chatList = document.getElementById('chatList');
   if (state.messages.length === 0) {
@@ -643,7 +687,7 @@ function renderAll() {
       <div class="empty-state">
         <div style="font-size:38px;">${agent.icon}</div>
         <h2>مرحباً بك في ${escapeHtml(agent.name)}</h2>
-        <p>${state.apiKey ? 'اكتب هدفك وسيقوم الوكيل ببناء خطة التفكير واستخراج المهام الفرعية وتنفيذها.' : 'للبدء على هاتفك، افتح تبويب الوكلاء (⚙️) وأدخل مفتاح Gemini API المجاني من Google AI Studio.'}</p>
+        <p>${(state.serverUrl || state.apiKey) ? 'اكتب هدفك وسيقوم الوكيل ببناء خطة التفكير واستخراج المهام الفرعية وتنفيذها.' : 'للبدء، افتح تبويب الوكلاء (⚙️) واربط السيرفر، أو أدخل مفتاح Gemini API المجاني من Google AI Studio.'}</p>
         <div class="quick-chips">
           <button class="chip" onclick="quickPrompt('ضع خطة إطلاق تطبيق ناشئ خلال 30 يوماً مع مهام عملية')">🚀 خطة إطلاق مشروع</button>
           <button class="chip" onclick="quickPrompt('صمم هيكلية قاعدة بيانات وتطبيق متجر إلكتروني حديث')">💻 معمارية برمجية</button>
@@ -737,6 +781,61 @@ function saveConfig() {
   persist();
   toast('تم حفظ الإعدادات بنجاح');
   switchTab('chat');
+}
+
+function normalizeServerUrl(url) {
+  return (url || '').trim().replace(/\/+$/, '');
+}
+
+function saveServerConfig() {
+  state.serverUrl = normalizeServerUrl(document.getElementById('serverUrlInput').value);
+  state.serverKey = document.getElementById('serverKeyInput').value.trim();
+  state.provider = document.getElementById('providerSelect').value;
+  persist();
+  toast(state.serverUrl ? 'تم حفظ إعدادات السيرفر، سيعمل التطبيق عبره 🖥️' : 'تم مسح رابط السيرفر، عودة لوضع Gemini المباشر');
+  switchTab('chat');
+}
+
+async function serverRequest(path, options, baseUrl, key) {
+  const headers = Object.assign({ 'Content-Type': 'application/json' }, (options && options.headers) || {});
+  if (key) headers['Authorization'] = 'Bearer ' + key;
+  let resp;
+  try {
+    resp = await fetch(baseUrl + path, Object.assign({}, options, { headers }));
+  } catch (e) {
+    throw new Error('تعذر الوصول إلى السيرفر، تحقق من الرابط ومن أن السيرفر يعمل');
+  }
+  let data = null;
+  try { data = await resp.json(); } catch (e) { /* رد غير JSON */ }
+  if (!resp.ok) {
+    throw new Error((data && (data.error && data.error.message || data.error)) || ('خطأ من السيرفر (' + resp.status + ')'));
+  }
+  return data;
+}
+
+async function testServerConnection() {
+  const baseUrl = normalizeServerUrl(document.getElementById('serverUrlInput').value);
+  const key = document.getElementById('serverKeyInput').value.trim();
+  const statusEl = document.getElementById('serverStatus');
+  if (!baseUrl) {
+    statusEl.innerHTML = '⚠️ أدخل رابط السيرفر أولاً.';
+    return;
+  }
+  statusEl.innerHTML = '⏳ جارٍ اختبار الاتصال بالسيرفر...';
+  try {
+    const health = await serverRequest('/health', { method: 'GET' }, baseUrl, '');
+    const data = await serverRequest('/providers', { method: 'GET' }, baseUrl, key);
+    const configured = (data.providers || []).filter(p => p.configured);
+    const lines = (data.providers || []).map(p =>
+      (p.configured ? '✅ ' : '⬜ ') + escapeHtml(p.name) + ' — ' + escapeHtml(p.defaultModel));
+    statusEl.innerHTML =
+      '✅ السيرفر يعمل' + (health && health.version ? ' (إصدار ' + escapeHtml(health.version) + ')' : '') +
+      '<br/>المزودون المهيأون: ' + (configured.length ? configured.map(p => escapeHtml(p.name)).join('، ') : 'لا يوجد أي مزود مهيأ بعد، أضف مفتاح مزود في متغيرات بيئة السيرفر') +
+      '<br/>' + lines.join('<br/>');
+    toast('نجح الاتصال بالسيرفر ✅');
+  } catch (err) {
+    statusEl.innerHTML = '⚠️ فشل الاتصال: ' + escapeHtml(err.message);
+  }
 }
 
 function selectAgent(id) {
@@ -855,8 +954,44 @@ function addExtractedTasks(titles) {
   });
 }
 
+// فصل سلسلة التفكير والمهام من نص رد الوكيل
+function parseAgentText(rawText) {
+  let thought = '';
+  let cleanAnswer = rawText || '';
+  const thoughtMatch = cleanAnswer.match(/<thought>([\s\S]*?)<\/thought>/i);
+  if (thoughtMatch) {
+    thought = thoughtMatch[1].trim();
+    cleanAnswer = cleanAnswer.replace(thoughtMatch[0], '').trim();
+  }
+  const extracted = extractTasksFromText(cleanAnswer);
+  return { thought, content: extracted.clean || rawText, tasks: extracted.tasks };
+}
+
 // نداء واحد لوكيل محدد: يعيد {thought, content, sources, tasks} أو يرمي خطأ
+// عبر السيرفر إن كان مضبوطاً، وإلا Gemini مباشرة بمفتاح المستخدم
 async function fetchAgentResponse(agent, userText, extraContext) {
+  if (state.serverUrl) {
+    const memoryBlock = state.memory.length
+      ? '[ذاكرة العمل النشطة]:\n- ' + state.memory.join('\n- ')
+      : '';
+    const isDefaultAgent = DEFAULT_AGENTS.some(a => a.id === agent.id);
+    const systemParts = [];
+    if (!isDefaultAgent) systemParts.push(agent.prompt);
+    if (memoryBlock) systemParts.push(memoryBlock);
+    if (extraContext) systemParts.push(extraContext.trim());
+    const body = {
+      messages: [{ role: 'user', content: userText }],
+      system: systemParts.join('\n\n') || undefined
+    };
+    if (state.provider) body.provider = state.provider;
+    if (isDefaultAgent) body.agentId = agent.id;
+    const data = await serverRequest('/chat', {
+      method: 'POST',
+      body: JSON.stringify(body)
+    }, state.serverUrl, state.serverKey);
+    const parsed = parseAgentText(data.text || '');
+    return { thought: parsed.thought, content: parsed.content, sources: [], tasks: parsed.tasks };
+  }
   const memoryBlock = state.memory.length
     ? `\n\n[ذاكرة العمل النشطة]:\n- ${state.memory.join('\n- ')}`
     : '';
@@ -897,15 +1032,10 @@ async function fetchAgentResponse(agent, userText, extraContext) {
     .map(part => part.text || '')
     .join('\n');
 
-  let thought = '';
-  let cleanAnswer = rawText;
-  const thoughtMatch = cleanAnswer.match(/<thought>([\s\S]*?)<\/thought>/i);
-  if (thoughtMatch) {
-    thought = thoughtMatch[1].trim();
-    cleanAnswer = cleanAnswer.replace(thoughtMatch[0], '').trim();
-  }
-  const extracted = extractTasksFromText(cleanAnswer);
-  cleanAnswer = extracted.clean;
+  const parsed = parseAgentText(rawText);
+  const thought = parsed.thought;
+  const cleanAnswer = parsed.content;
+  const extracted = { tasks: parsed.tasks };
 
   const chunks = data.candidates?.[0]?.groundingMetadata?.groundingChunks || [];
   const sources = chunks
@@ -928,8 +1058,8 @@ function setBusy(busy) {
 }
 
 async function callGeminiAgent(userText) {
-  if (!state.apiKey) {
-    toast('يرجى إدخال مفتاح Gemini API أولاً');
+  if (!state.serverUrl && !state.apiKey) {
+    toast('اربط السيرفر أو أدخل مفتاح Gemini API أولاً');
     switchTab('settings');
     return;
   }
@@ -968,11 +1098,12 @@ async function callGeminiAgent(userText) {
 
 // وضع فريق الوكلاء: جميع الوكلاء بالتتابع على نفس الهدف ثم خلاصة موحدة
 async function runTeam(goal) {
-  if (!state.apiKey) {
-    toast('يرجى إدخال مفتاح Gemini API أولاً');
+  if (!state.serverUrl && !state.apiKey) {
+    toast('اربط السيرفر أو أدخل مفتاح Gemini API أولاً');
     switchTab('settings');
     return;
   }
+  if (state.serverUrl) return runTeamViaServer(goal);
   const team = state.agents.slice();
   state.messages.push({ role: 'user', content: '👥 [فريق الوكلاء] ' + goal });
   setBusy(true);
@@ -1045,6 +1176,77 @@ async function runTeam(goal) {
     summaryPlaceholder.content = '## خلاصة الفريق\n' + outputs
       .map(o => '- **' + o.agent.name + ':** ' + o.content.split('\n').filter(Boolean).slice(0, 2).join(' '))
       .join('\n') + '\n\n(تعذر توليد خلاصة ذكية: ' + err.message + '، فجُمعت هذه الخلاصة محلياً من مخرجات الوكلاء.)';
+  }
+
+  setBusy(false);
+  scrollChatToBottom();
+  toast('اكتمل عمل فريق الوكلاء 🏆');
+}
+
+// وضع فريق الوكلاء عبر السيرفر: نداء واحد POST /team ثم عرض النتائج والخلاصة
+async function runTeamViaServer(goal) {
+  const team = state.agents.slice();
+  state.messages.push({ role: 'user', content: '👥 [فريق الوكلاء] ' + goal });
+  setBusy(true);
+  scrollChatToBottom();
+
+  const placeholders = team.map((agent, i) => {
+    const ph = {
+      role: 'assistant',
+      agentName: agent.name + ' (' + (i + 1) + '/' + team.length + ')',
+      agentIcon: agent.icon,
+      thought: '',
+      content: '⏳ يعمل الآن عبر السيرفر...'
+    };
+    state.messages.push(ph);
+    return ph;
+  });
+  const summaryPlaceholder = {
+    role: 'assistant',
+    agentName: 'الخلاصة الموحدة للفريق',
+    agentIcon: '🏆',
+    teamSummary: true,
+    thought: '',
+    content: '⏳ يجمع الفريق الخلاصة الموحدة...'
+  };
+  state.messages.push(summaryPlaceholder);
+  persist();
+  renderAll();
+  scrollChatToBottom();
+
+  try {
+    const body = {
+      goal,
+      agents: team.map(a => ({ id: a.id, name: a.name, icon: a.icon, prompt: a.prompt })),
+      memory: state.memory
+    };
+    if (state.provider) body.provider = state.provider;
+    const data = await serverRequest('/team', {
+      method: 'POST',
+      body: JSON.stringify(body)
+    }, state.serverUrl, state.serverKey);
+
+    (data.results || []).forEach((r, i) => {
+      const ph = placeholders[i];
+      if (!ph) return;
+      if (r.error) {
+        ph.content = '⚠️ تعذر عمل هذا الوكيل: ' + r.error + '\nسيتابع باقي الفريق العمل.';
+      } else {
+        const parsed = parseAgentText(r.text || '');
+        addExtractedTasks(parsed.tasks);
+        ph.thought = parsed.thought;
+        ph.content = parsed.content;
+      }
+    });
+    const parsedSummary = parseAgentText(data.summary || '');
+    addExtractedTasks(parsedSummary.tasks);
+    summaryPlaceholder.thought = parsedSummary.thought;
+    summaryPlaceholder.content = parsedSummary.content || 'اكتمل عمل الفريق.';
+  } catch (err) {
+    placeholders.forEach(ph => {
+      if (ph.content.indexOf('⏳') === 0) ph.content = '⚠️ تعذر الاتصال بالسيرفر: ' + err.message;
+    });
+    summaryPlaceholder.content = '⚠️ تعذر إتمام عمل الفريق عبر السيرفر: ' + err.message;
   }
 
   setBusy(false);

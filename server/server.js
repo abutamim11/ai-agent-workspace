@@ -1,0 +1,558 @@
+'use strict';
+/*
+ * AI Agent Workspace — Server
+ * Node.js >= 18, zero external dependencies (built-in http + fetch).
+ *
+ * يربط تطبيق «الوكيل الذكي» بجميع مزودي الذكاء الاصطناعي.
+ * مفاتيح المزودين تُقرأ من متغيرات البيئة فقط، ولا توجد أي مفاتيح في الكود.
+ */
+const http = require('node:http');
+const crypto = require('node:crypto');
+
+const PORT = parseInt(process.env.PORT || '3000', 10);
+const HOST = process.env.HOST || '0.0.0.0';
+const SERVER_API_KEY = (process.env.SERVER_API_KEY || '').trim();
+const MAX_BODY_BYTES = parseInt(process.env.MAX_BODY_BYTES || '1048576', 10); // 1MB
+const PROVIDER_TIMEOUT_MS = parseInt(process.env.PROVIDER_TIMEOUT_MS || '120000', 10);
+const RATE_LIMIT_PER_MINUTE = parseInt(process.env.RATE_LIMIT_PER_MINUTE || '60', 10);
+
+/* ------------------------------------------------------------------ */
+/* المزودون                                                            */
+/* ------------------------------------------------------------------ */
+// type: 'gemini' | 'anthropic' | 'openai' (OpenAI-compatible)
+const PROVIDERS = [
+  {
+    id: 'gemini', name: 'Google Gemini', type: 'gemini',
+    keyEnv: 'GEMINI_API_KEY',
+    baseUrl: process.env.GEMINI_BASE_URL || 'https://generativelanguage.googleapis.com/v1beta',
+    model: process.env.GEMINI_MODEL || 'gemini-2.5-flash'
+  },
+  {
+    id: 'openai', name: 'OpenAI', type: 'openai',
+    keyEnv: 'OPENAI_API_KEY',
+    baseUrl: process.env.OPENAI_BASE_URL || 'https://api.openai.com/v1',
+    model: process.env.OPENAI_MODEL || 'gpt-4o-mini'
+  },
+  {
+    id: 'anthropic', name: 'Anthropic Claude', type: 'anthropic',
+    keyEnv: 'ANTHROPIC_API_KEY',
+    baseUrl: process.env.ANTHROPIC_BASE_URL || 'https://api.anthropic.com/v1',
+    model: process.env.ANTHROPIC_MODEL || 'claude-3-5-sonnet-latest'
+  },
+  {
+    id: 'deepseek', name: 'DeepSeek', type: 'openai',
+    keyEnv: 'DEEPSEEK_API_KEY',
+    baseUrl: process.env.DEEPSEEK_BASE_URL || 'https://api.deepseek.com/v1',
+    model: process.env.DEEPSEEK_MODEL || 'deepseek-chat'
+  },
+  {
+    id: 'groq', name: 'Groq', type: 'openai',
+    keyEnv: 'GROQ_API_KEY',
+    baseUrl: process.env.GROQ_BASE_URL || 'https://api.groq.com/openai/v1',
+    model: process.env.GROQ_MODEL || 'llama-3.3-70b-versatile'
+  },
+  {
+    id: 'openrouter', name: 'OpenRouter', type: 'openai',
+    keyEnv: 'OPENROUTER_API_KEY',
+    baseUrl: process.env.OPENROUTER_BASE_URL || 'https://openrouter.ai/api/v1',
+    model: process.env.OPENROUTER_MODEL || 'openai/gpt-4o-mini'
+  },
+  {
+    id: 'xai', name: 'xAI Grok', type: 'openai',
+    keyEnv: 'XAI_API_KEY',
+    baseUrl: process.env.XAI_BASE_URL || 'https://api.x.ai/v1',
+    model: process.env.XAI_MODEL || 'grok-3-mini'
+  },
+  {
+    id: 'mistral', name: 'Mistral', type: 'openai',
+    keyEnv: 'MISTRAL_API_KEY',
+    baseUrl: process.env.MISTRAL_BASE_URL || 'https://api.mistral.ai/v1',
+    model: process.env.MISTRAL_MODEL || 'mistral-small-latest'
+  },
+  {
+    id: 'together', name: 'Together AI', type: 'openai',
+    keyEnv: 'TOGETHER_API_KEY',
+    baseUrl: process.env.TOGETHER_BASE_URL || 'https://api.together.xyz/v1',
+    model: process.env.TOGETHER_MODEL || 'meta-llama/Llama-3.3-70B-Instruct-Turbo'
+  },
+  {
+    // Ollama محلي دون مفتاح؛ يُعدّ مهيأً فقط عند ضبط OLLAMA_BASE_URL صراحة.
+    id: 'ollama', name: 'Ollama (محلي)', type: 'openai',
+    keyEnv: null,
+    baseUrl: process.env.OLLAMA_BASE_URL || 'http://localhost:11434/v1',
+    model: process.env.OLLAMA_MODEL || 'llama3.1',
+    configured: () => Boolean((process.env.OLLAMA_BASE_URL || '').trim())
+  }
+];
+
+function providerKey(p) {
+  return p.keyEnv ? (process.env[p.keyEnv] || '').trim() : '';
+}
+function isConfigured(p) {
+  if (typeof p.configured === 'function') return p.configured();
+  return Boolean(providerKey(p));
+}
+function findProvider(id) {
+  if (!id) return null;
+  const wanted = String(id).toLowerCase();
+  return PROVIDERS.find(p => p.id === wanted) || null;
+}
+function firstConfiguredProvider() {
+  return PROVIDERS.find(isConfigured) || null;
+}
+
+/* ------------------------------------------------------------------ */
+/* الوكلاء الافتراضيون (نفس وكلاء التطبيق)                             */
+/* ------------------------------------------------------------------ */
+const AGENTS = [
+  {
+    id: 'planner', name: 'وكيل التخطيط الاستراتيجي', icon: '🧠',
+    prompt: 'أنت وكيل تخطيط استراتيجي خبير. قم بتفكيك الأهداف المعقدة إلى خطط عملية ومراحل قابلة للتنفيذ بوضوح باللغة العربية.'
+  },
+  {
+    id: 'researcher', name: 'وكيل البحث الحي', icon: '🌐',
+    prompt: 'أنت وكيل بحث وتحقق معلوماتي. قدم إجابات دقيقة ومحدثة ومنظمة باللغة العربية، وميّز بين المؤكد والمحتمل.'
+  },
+  {
+    id: 'engineer', name: 'وكيل هندسة البرمجيات', icon: '💻',
+    prompt: 'أنت مهندس برمجيات خبير. اكتب شيفرات برمجية نظيفة وقابلة للتشغيل مع شرح معماري واضح باللغة العربية.'
+  },
+  {
+    id: 'content', name: 'وكيل صناعة المحتوى', icon: '✍️',
+    prompt: 'أنت خبير صياغة محتوى إبداعي وتسويقي باللغة العربية الفصحى المعاصرة والجذابة.'
+  }
+];
+// أسماء بديلة مستخدمة داخل التطبيق
+const AGENT_ALIASES = { coder: 'engineer', writer: 'content' };
+
+function findAgent(id) {
+  if (!id) return null;
+  const wanted = AGENT_ALIASES[String(id)] || String(id);
+  return AGENTS.find(a => a.id === wanted) || null;
+}
+
+// يقبل عنصر وكيل: معرّف نصي أو كائن {id,name,icon,prompt} (للوكلاء المخصصين من التطبيق)
+function resolveAgent(item) {
+  if (typeof item === 'string') return findAgent(item);
+  if (item && typeof item === 'object') {
+    const known = findAgent(item.id);
+    const prompt = String(item.prompt || item.system || (known && known.prompt) || '').trim();
+    if (!prompt) return null;
+    return {
+      id: String(item.id || (known && known.id) || 'custom'),
+      name: String(item.name || (known && known.name) || 'وكيل مخصص'),
+      icon: String(item.icon || (known && known.icon) || '🤖'),
+      prompt
+    };
+  }
+  return null;
+}
+
+/* ------------------------------------------------------------------ */
+/* أدوات HTTP                                                          */
+/* ------------------------------------------------------------------ */
+function sendJson(res, status, obj) {
+  const body = JSON.stringify(obj);
+  res.writeHead(status, {
+    'Content-Type': 'application/json; charset=utf-8',
+    'Content-Length': Buffer.byteLength(body),
+    'Access-Control-Allow-Origin': '*',
+    'Access-Control-Allow-Headers': 'Authorization, Content-Type',
+    'Access-Control-Allow-Methods': 'GET, POST, OPTIONS'
+  });
+  res.end(body);
+}
+function sendError(res, status, message) {
+  sendJson(res, status, { error: message });
+}
+
+function readBody(req) {
+  return new Promise((resolve, reject) => {
+    const chunks = [];
+    let size = 0;
+    req.on('data', chunk => {
+      size += chunk.length;
+      if (size > MAX_BODY_BYTES) {
+        reject(Object.assign(new Error('حجم الطلب أكبر من الحد المسموح'), { status: 413 }));
+        req.destroy();
+        return;
+      }
+      chunks.push(chunk);
+    });
+    req.on('end', () => {
+      const raw = Buffer.concat(chunks).toString('utf8');
+      if (!raw.trim()) return resolve({});
+      try {
+        resolve(JSON.parse(raw));
+      } catch {
+        reject(Object.assign(new Error('جسم الطلب ليس JSON صالحاً'), { status: 400 }));
+      }
+    });
+    req.on('error', reject);
+  });
+}
+
+// حد معدل بسيط لكل IP (نافذة دقيقة واحدة)
+const rateBuckets = new Map();
+function rateLimited(ip) {
+  if (!RATE_LIMIT_PER_MINUTE || RATE_LIMIT_PER_MINUTE <= 0) return false;
+  const now = Date.now();
+  const windowStart = now - 60000;
+  const hits = (rateBuckets.get(ip) || []).filter(t => t > windowStart);
+  hits.push(now);
+  rateBuckets.set(ip, hits);
+  if (rateBuckets.size > 10000) rateBuckets.clear();
+  return hits.length > RATE_LIMIT_PER_MINUTE;
+}
+
+function authorized(req) {
+  if (!SERVER_API_KEY) return true;
+  const header = req.headers.authorization || '';
+  const token = header.startsWith('Bearer ') ? header.slice(7).trim() : '';
+  if (!token || token.length !== SERVER_API_KEY.length) return false;
+  return crypto.timingSafeEqual(Buffer.from(token), Buffer.from(SERVER_API_KEY));
+}
+
+/* ------------------------------------------------------------------ */
+/* نداء المزودين                                                       */
+/* ------------------------------------------------------------------ */
+function sanitize(text, provider) {
+  let out = String(text || '');
+  const key = provider ? providerKey(provider) : '';
+  if (key) out = out.split(key).join('***');
+  if (SERVER_API_KEY) out = out.split(SERVER_API_KEY).join('***');
+  return out.slice(0, 500);
+}
+
+async function fetchJson(url, options, provider) {
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), PROVIDER_TIMEOUT_MS);
+  let resp;
+  try {
+    resp = await fetch(url, { ...options, signal: controller.signal });
+  } catch (err) {
+    if (err && err.name === 'AbortError') {
+      throw new Error(`انتهت مهلة الاتصال بالمزود ${provider.name}`);
+    }
+    throw new Error(`تعذر الاتصال بالمزود ${provider.name}: ${sanitize(err && err.message, provider)}`);
+  } finally {
+    clearTimeout(timer);
+  }
+  const raw = await resp.text();
+  let data = null;
+  try { data = JSON.parse(raw); } catch { /* نص غير JSON */ }
+  if (!resp.ok) {
+    const msg =
+      (data && data.error && (data.error.message || data.error)) ||
+      (data && data.message) ||
+      raw ||
+      resp.statusText;
+    throw new Error(`خطأ من المزود ${provider.name} (${resp.status}): ${sanitize(msg, provider)}`);
+  }
+  if (!data) throw new Error(`رد غير صالح من المزود ${provider.name}`);
+  return data;
+}
+
+function joinUrl(base, path) {
+  return String(base).replace(/\/+$/, '') + path;
+}
+
+// messages: [{role:'user'|'assistant'|'system', content}] — يعيد نص الرد
+async function callProvider(provider, model, system, messages) {
+  const key = providerKey(provider);
+
+  if (provider.type === 'gemini') {
+    const contents = messages
+      .filter(m => m.role === 'user' || m.role === 'assistant')
+      .map(m => ({
+        role: m.role === 'assistant' ? 'model' : 'user',
+        parts: [{ text: m.content }]
+      }));
+    const body = { contents };
+    if (system) body.system_instruction = { parts: [{ text: system }] };
+    const data = await fetchJson(
+      joinUrl(provider.baseUrl, `/models/${encodeURIComponent(model)}:generateContent`),
+      {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', 'x-goog-api-key': key },
+        body: JSON.stringify(body)
+      },
+      provider
+    );
+    const parts = (data.candidates && data.candidates[0] &&
+      data.candidates[0].content && data.candidates[0].content.parts) || [];
+    const text = parts.map(p => p.text || '').join('\n').trim();
+    if (!text) throw new Error(`رد فارغ من المزود ${provider.name}`);
+    return text;
+  }
+
+  if (provider.type === 'anthropic') {
+    const msgs = messages
+      .filter(m => m.role === 'user' || m.role === 'assistant')
+      .map(m => ({ role: m.role, content: m.content }));
+    const body = { model, max_tokens: 4096, messages: msgs };
+    if (system) body.system = system;
+    const data = await fetchJson(joinUrl(provider.baseUrl, '/messages'), {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        'x-api-key': key,
+        'anthropic-version': '2023-06-01'
+      },
+      body: JSON.stringify(body)
+    }, provider);
+    const text = (data.content || [])
+      .filter(b => b && b.type === 'text')
+      .map(b => b.text || '')
+      .join('\n')
+      .trim();
+    if (!text) throw new Error(`رد فارغ من المزود ${provider.name}`);
+    return text;
+  }
+
+  // OpenAI-compatible (OpenAI, DeepSeek, Groq, OpenRouter, xAI, Mistral, Together, Ollama)
+  const msgs = [];
+  if (system) msgs.push({ role: 'system', content: system });
+  for (const m of messages) msgs.push({ role: m.role, content: m.content });
+  const headers = { 'Content-Type': 'application/json' };
+  if (key) headers.Authorization = `Bearer ${key}`;
+  const data = await fetchJson(joinUrl(provider.baseUrl, '/chat/completions'), {
+    method: 'POST',
+    headers,
+    body: JSON.stringify({ model, messages: msgs })
+  }, provider);
+  const choice = data.choices && data.choices[0];
+  let content = choice && choice.message ? choice.message.content : '';
+  if (Array.isArray(content)) {
+    content = content.map(p => (p && (p.text || p.content)) || '').join('\n');
+  }
+  const text = String(content || '').trim();
+  if (!text) throw new Error(`رد فارغ من المزود ${provider.name}`);
+  return text;
+}
+
+function resolveProvider(requestedId) {
+  if (requestedId) {
+    const p = findProvider(requestedId);
+    if (!p) {
+      throw Object.assign(
+        new Error(`مزود غير معروف: ${requestedId}. المزودون المدعومون: ${PROVIDERS.map(x => x.id).join(', ')}`),
+        { status: 400 }
+      );
+    }
+    if (!isConfigured(p)) {
+      throw Object.assign(
+        new Error(`المزود ${p.name} غير مهيأ على السيرفر: اضبط متغير البيئة ${p.keyEnv || 'OLLAMA_BASE_URL'} ثم أعد تشغيل السيرفر.`),
+        { status: 400 }
+      );
+    }
+    return p;
+  }
+  const p = firstConfiguredProvider();
+  if (!p) {
+    throw Object.assign(
+      new Error('لا يوجد أي مزود ذكاء اصطناعي مهيأ على السيرفر. اضبط مفتاح مزود واحد على الأقل في متغيرات البيئة (مثل GEMINI_API_KEY أو OPENAI_API_KEY) ثم أعد تشغيل السيرفر.'),
+      { status: 503 }
+    );
+  }
+  return p;
+}
+
+function normalizeMessages(input) {
+  if (!Array.isArray(input) || input.length === 0) return null;
+  const out = [];
+  for (const m of input) {
+    if (!m || typeof m.content !== 'string' || !m.content.trim()) continue;
+    const role = ['user', 'assistant', 'system'].includes(m.role) ? m.role : 'user';
+    out.push({ role, content: m.content });
+  }
+  return out.length ? out : null;
+}
+
+const FORMAT_INSTRUCTION = `
+التزم بهيكلة ردك بالصيغة التالية دائماً:
+<thought>
+اكتب هنا خطة التفكير المنطقية المختصرة وخطوات المعالجة.
+</thought>
+اكتب هنا الإجابة الكاملة والمنسقة بوضوح للمستخدم.
+<tasks>
+إذا كان الطلب يتضمن مشروعاً أو خطة قابلة للتجزئة، اكتب هنا حتى 4 مهام فرعية قابلة للتنفيذ كل مهمة في سطر يبدأ بـ "- "، وإلا اتركه فارغاً.
+</tasks>`;
+
+/* ------------------------------------------------------------------ */
+/* نقاط النهاية                                                        */
+/* ------------------------------------------------------------------ */
+async function handleChat(req, res) {
+  const body = await readBody(req);
+  const messages = normalizeMessages(body.messages);
+  if (!messages) return sendError(res, 400, 'يلزم حقل messages: مصفوفة غير فارغة من {role, content}');
+
+  let agent = null;
+  if (body.agentId) {
+    agent = findAgent(body.agentId);
+    if (!agent) return sendError(res, 400, `وكيل غير معروف: ${body.agentId}`);
+  }
+  const provider = resolveProvider(body.provider);
+  const model = String(body.model || provider.model);
+
+  const systemParts = [];
+  if (agent) systemParts.push(agent.prompt);
+  if (body.system) systemParts.push(String(body.system));
+  if (Array.isArray(body.memory) && body.memory.length) {
+    systemParts.push('[ذاكرة العمل النشطة]:\n- ' + body.memory.map(String).join('\n- '));
+  }
+  if (body.format !== false) systemParts.push(FORMAT_INSTRUCTION);
+  const system = systemParts.join('\n\n') || undefined;
+
+  const text = await callProvider(provider, model, system, messages);
+  sendJson(res, 200, {
+    provider: provider.id,
+    model,
+    agentId: agent ? agent.id : null,
+    text
+  });
+}
+
+async function handleTeam(req, res) {
+  const body = await readBody(req);
+  const goal = String(body.goal || '').trim();
+  if (!goal) return sendError(res, 400, 'يلزم حقل goal: هدف الفريق');
+
+  let team;
+  if (Array.isArray(body.agents) && body.agents.length) {
+    team = body.agents.map(resolveAgent).filter(Boolean);
+    if (!team.length) return sendError(res, 400, 'لم يتم التعرف على أي وكيل في حقل agents');
+  } else {
+    team = AGENTS.slice();
+  }
+
+  const provider = resolveProvider(body.provider);
+  const model = String(body.model || provider.model);
+  const memoryBlock = Array.isArray(body.memory) && body.memory.length
+    ? '\n\n[ذاكرة العمل النشطة]:\n- ' + body.memory.map(String).join('\n- ')
+    : '';
+
+  const results = [];
+  const outputs = [];
+  for (let i = 0; i < team.length; i++) {
+    const agent = team[i];
+    const previous = outputs.length
+      ? '\n\n[مخرجات زملائك في الفريق قبلك]:\n' + outputs
+          .map(o => `--- ${o.agent.icon} ${o.agent.name} ---\n${o.content}`)
+          .join('\n\n')
+      : '';
+    const system = agent.prompt + memoryBlock +
+      `\n\n[وضع فريق الوكلاء]: أنت العضو ${i + 1} من ${team.length} في فريق يعمل على هدف واحد. ركّز على تخصصك، وابنِ على مخرجات زملائك السابقين دون تكرارها، وأكمل ما ينقصها.${previous}` +
+      FORMAT_INSTRUCTION;
+    try {
+      const text = await callProvider(provider, model, system, [{ role: 'user', content: goal }]);
+      results.push({
+        agentId: agent.id, name: agent.name, icon: agent.icon,
+        provider: provider.id, model, text
+      });
+      outputs.push({ agent, content: text });
+    } catch (err) {
+      const message = sanitize(err && err.message, provider);
+      results.push({
+        agentId: agent.id, name: agent.name, icon: agent.icon,
+        provider: provider.id, model, error: message
+      });
+      outputs.push({ agent, content: `(تعذر: ${message})` });
+    }
+  }
+
+  // الخلاصة الموحدة
+  let summary = '';
+  const anySuccess = results.some(r => r.text);
+  if (anySuccess) {
+    const planner = team.find(a => a.id === 'planner') || team[0];
+    const allOutputs = outputs
+      .map(o => `--- ${o.agent.icon} ${o.agent.name} ---\n${o.content}`)
+      .join('\n\n');
+    const summarySystem = planner.prompt + memoryBlock +
+      `\n\n[مخرجات جميع أعضاء الفريق]:\n${allOutputs}\n\n[مهمتك الآن]: اكتب الخلاصة الموحدة للفريق: أهم النتائج المتفق عليها، ثم الخطوات التالية العملية مرتبة بالأولوية، دون تكرار كل التفاصيل.` +
+      FORMAT_INSTRUCTION;
+    try {
+      summary = await callProvider(provider, model, summarySystem, [
+        { role: 'user', content: 'لخّص عمل الفريق على الهدف التالي: ' + goal }
+      ]);
+    } catch (err) {
+      summary = '## خلاصة الفريق\n' + outputs
+        .map(o => '- **' + o.agent.name + ':** ' +
+          o.content.split('\n').filter(Boolean).slice(0, 2).join(' '))
+        .join('\n') +
+        `\n\n(تعذر توليد خلاصة ذكية: ${sanitize(err && err.message, provider)}، فجُمعت هذه الخلاصة محلياً من مخرجات الوكلاء.)`;
+    }
+  } else {
+    summary = 'تعذر عمل جميع الوكلاء، راجع أخطاء كل وكيل في النتائج.';
+  }
+
+  sendJson(res, 200, { goal, provider: provider.id, model, results, summary });
+}
+
+/* ------------------------------------------------------------------ */
+/* الخادم                                                              */
+/* ------------------------------------------------------------------ */
+const server = http.createServer(async (req, res) => {
+  try {
+    const url = new URL(req.url, 'http://localhost');
+    const path = url.pathname.replace(/\/+$/, '') || '/';
+
+    if (req.method === 'OPTIONS') {
+      res.writeHead(204, {
+        'Access-Control-Allow-Origin': '*',
+        'Access-Control-Allow-Headers': 'Authorization, Content-Type',
+        'Access-Control-Allow-Methods': 'GET, POST, OPTIONS'
+      });
+      return res.end();
+    }
+
+    if (req.method === 'GET' && (path === '/health' || path === '/')) {
+      return sendJson(res, 200, {
+        ok: true,
+        service: 'ai-agent-workspace-server',
+        version: '1.2.0',
+        providersConfigured: PROVIDERS.filter(isConfigured).map(p => p.id),
+        time: new Date().toISOString()
+      });
+    }
+
+    const ip = (req.socket && req.socket.remoteAddress) || 'unknown';
+    if (rateLimited(ip)) {
+      return sendError(res, 429, 'تجاوزت حد الطلبات، انتظر قليلاً ثم حاول مجدداً');
+    }
+    if (!authorized(req)) {
+      return sendError(res, 401, 'غير مصرّح: يلزم مفتاح سيرفر صحيح في ترويسة Authorization: Bearer');
+    }
+
+    if (req.method === 'GET' && path === '/providers') {
+      return sendJson(res, 200, {
+        providers: PROVIDERS.map(p => ({
+          id: p.id,
+          name: p.name,
+          configured: isConfigured(p),
+          defaultModel: p.model
+        }))
+      });
+    }
+    if (req.method === 'GET' && path === '/agents') {
+      return sendJson(res, 200, {
+        agents: AGENTS.map(a => ({ id: a.id, name: a.name, icon: a.icon, prompt: a.prompt }))
+      });
+    }
+    if (req.method === 'POST' && path === '/chat') return await handleChat(req, res);
+    if (req.method === 'POST' && path === '/team') return await handleTeam(req, res);
+
+    return sendError(res, 404, 'نقطة نهاية غير موجودة. المتاح: GET /health, GET /providers, GET /agents, POST /chat, POST /team');
+  } catch (err) {
+    const status = (err && err.status) || 502;
+    if (!res.headersSent) sendError(res, status, sanitize(err && err.message) || 'خطأ داخلي في السيرفر');
+  }
+});
+
+server.listen(PORT, HOST, () => {
+  const configured = PROVIDERS.filter(isConfigured).map(p => p.id);
+  console.log(`AI Agent Workspace server listening on http://${HOST}:${PORT}`);
+  console.log('Configured providers:', configured.length ? configured.join(', ') : '(none — set a provider API key env var)');
+  console.log('Server API key auth:', SERVER_API_KEY ? 'enabled' : 'disabled (set SERVER_API_KEY to enable)');
+});

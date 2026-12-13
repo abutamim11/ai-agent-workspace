@@ -444,6 +444,11 @@
     </div>
 
     <div class="section-card">
+      <h3>👤 الحساب والتخزين السحابي</h3>
+      <div id="accountContainer"></div>
+    </div>
+
+    <div class="section-card">
       <h3>🔑 إعداد مفتاح Gemini API (الوضع المباشر دون سيرفر)</h3>
       <label class="field-label">مفتاح Google AI Studio (يُحفظ محلياً على جهازك فقط)</label>
       <input id="apiKeyInput" type="password" class="text-input" placeholder="AIzaSy..." />
@@ -559,10 +564,19 @@ let state = {
   serverKey: localStorage.getItem('agent_server_key') || '',
   provider: localStorage.getItem('agent_provider') || '',
   teamMode: localStorage.getItem('agent_team_mode') === '1',
+  authToken: localStorage.getItem('agent_auth_token') || '',
+  authUser: JSON.parse(localStorage.getItem('agent_auth_user') || 'null'),
+  autoSync: localStorage.getItem('agent_auto_sync') !== '0',
+  lastSyncAt: localStorage.getItem('agent_last_sync_at') || '',
+  localUpdatedAt: localStorage.getItem('agent_local_updated_at') || '',
+  syncMessage: '',
   busy: false
 };
+let authMode = 'login';
+let applyingSync = false;
+let autoSyncTimer = null;
 
-function persist() {
+function persist(skipTouch) {
   localStorage.setItem('agent_api_key', state.apiKey);
   localStorage.setItem('agent_model', state.model);
   localStorage.setItem('agent_profiles', JSON.stringify(state.agents));
@@ -574,6 +588,15 @@ function persist() {
   localStorage.setItem('agent_server_url', state.serverUrl);
   localStorage.setItem('agent_server_key', state.serverKey);
   localStorage.setItem('agent_provider', state.provider);
+  localStorage.setItem('agent_auth_token', state.authToken);
+  localStorage.setItem('agent_auth_user', JSON.stringify(state.authUser));
+  localStorage.setItem('agent_auto_sync', state.autoSync ? '1' : '0');
+  localStorage.setItem('agent_last_sync_at', state.lastSyncAt);
+  if (!skipTouch && !applyingSync) {
+    state.localUpdatedAt = new Date().toISOString();
+    localStorage.setItem('agent_local_updated_at', state.localUpdatedAt);
+    scheduleAutoSync();
+  }
 }
 
 function getActiveAgent() {
@@ -680,6 +703,7 @@ function renderAll() {
   document.getElementById('serverUrlInput').value = state.serverUrl;
   document.getElementById('serverKeyInput').value = state.serverKey;
   document.getElementById('providerSelect').value = state.provider;
+  renderAccount();
 
   const chatList = document.getElementById('chatList');
   if (state.messages.length === 0) {
@@ -798,7 +822,8 @@ function saveServerConfig() {
 
 async function serverRequest(path, options, baseUrl, key) {
   const headers = Object.assign({ 'Content-Type': 'application/json' }, (options && options.headers) || {});
-  if (key) headers['Authorization'] = 'Bearer ' + key;
+  if (key) headers['X-Server-Key'] = key;
+  if (state.authToken) headers['Authorization'] = 'Bearer ' + state.authToken;
   let resp;
   try {
     resp = await fetch(baseUrl + path, Object.assign({}, options, { headers }));
@@ -836,6 +861,211 @@ async function testServerConnection() {
   } catch (err) {
     statusEl.innerHTML = '⚠️ فشل الاتصال: ' + escapeHtml(err.message);
   }
+}
+
+/* ---------------- الحساب والتخزين السحابي ---------------- */
+function renderAccount() {
+  const el = document.getElementById('accountContainer');
+  if (!el) return;
+  const msg = state.syncMessage
+    ? '<div style="font-size:12.5px; margin-top:10px; line-height:1.8; color:var(--muted);">' + state.syncMessage + '</div>'
+    : '';
+  if (!state.serverUrl) {
+    el.innerHTML = '<p style="font-size:12.5px; color:var(--muted); line-height:1.7;">' +
+      'الحساب والتخزين السحابي يعملان عبر السيرفر: اضبط <strong>رابط السيرفر</strong> في قسم «🖥️ السيرفر» أعلاه واحفظه أولاً، ثم أنشئ حسابك أو سجّل دخولك هنا لتُحفظ بياناتك (الوكلاء والمحادثة والمهام والذاكرة) في حسابك وتُزامن بين أجهزتك.</p>' + msg;
+    return;
+  }
+  if (state.authUser && state.authToken) {
+    const last = state.lastSyncAt ? new Date(state.lastSyncAt).toLocaleString('ar') : 'لم تتم مزامنة بعد';
+    el.innerHTML =
+      '<p style="font-size:13.5px; line-height:1.9;">✅ مسجّل الدخول باسم <strong>' + escapeHtml(state.authUser.name) + '</strong><br/>' +
+      '<span dir="ltr" style="color:var(--muted);">' + escapeHtml(state.authUser.email) + '</span><br/>' +
+      'آخر مزامنة: ' + escapeHtml(last) + '</p>' +
+      '<div style="display:flex; gap:8px; margin-top:10px;">' +
+      '<button class="icon-btn primary" style="flex:1; justify-content:center; padding:10px;" onclick="syncNow(true)">مزامنة الآن ☁️</button>' +
+      '<button class="icon-btn" style="flex:1; justify-content:center; padding:10px;" onclick="logoutAccount()">تسجيل الخروج</button>' +
+      '</div>' +
+      '<label style="display:flex; align-items:center; gap:8px; margin-top:12px; font-size:13px; cursor:pointer;">' +
+      '<input type="checkbox" id="autoSyncToggle" ' + (state.autoSync ? 'checked' : '') + ' onchange="toggleAutoSync(this.checked)" />' +
+      'المزامنة التلقائية عند تغيير البيانات</label>' + msg;
+    return;
+  }
+  const isRegister = authMode === 'register';
+  el.innerHTML =
+    '<p style="font-size:12.5px; color:var(--muted); line-height:1.7;">أنشئ حساباً على سيرفرك لتُحفظ بياناتك سحابياً وتُزامن بين أجهزتك. لا تُرفع مفاتيح API أبداً.</p>' +
+    (isRegister
+      ? '<label class="field-label">الاسم</label><input id="authName" class="text-input" placeholder="اسمك" />'
+      : '') +
+    '<label class="field-label">البريد الإلكتروني</label>' +
+    '<input id="authEmail" type="email" class="text-input" dir="ltr" style="text-align:left;" placeholder="you@example.com" />' +
+    '<label class="field-label">كلمة المرور' + (isRegister ? ' (8 أحرف على الأقل)' : '') + '</label>' +
+    '<input id="authPassword" type="password" class="text-input" dir="ltr" style="text-align:left;" placeholder="••••••••" />' +
+    '<button class="icon-btn primary" style="margin-top:12px; width:100%; justify-content:center; padding:10px;" onclick="' +
+      (isRegister ? 'registerAccount()' : 'loginAccount()') + '">' +
+      (isRegister ? 'إنشاء الحساب ☁️' : 'تسجيل الدخول ☁️') + '</button>' +
+    '<button class="icon-btn" style="margin-top:8px; width:100%; justify-content:center; padding:10px;" onclick="switchAuthMode()">' +
+      (isRegister ? 'لدي حساب، تسجيل الدخول' : 'ليس لدي حساب، إنشاء حساب جديد') + '</button>' + msg;
+}
+
+function switchAuthMode() {
+  authMode = authMode === 'register' ? 'login' : 'register';
+  state.syncMessage = '';
+  renderAccount();
+}
+
+function setSyncMessage(html) {
+  state.syncMessage = html;
+  renderAccount();
+}
+
+async function authRequest(path, payload) {
+  return serverRequest(path, { method: 'POST', body: JSON.stringify(payload) }, state.serverUrl, state.serverKey);
+}
+
+async function registerAccount() {
+  const name = document.getElementById('authName').value.trim();
+  const email = document.getElementById('authEmail').value.trim();
+  const password = document.getElementById('authPassword').value;
+  if (!name || !email || !password) return setSyncMessage('⚠️ املأ الاسم والبريد وكلمة المرور.');
+  if (password.length < 8) return setSyncMessage('⚠️ كلمة المرور يجب أن تكون 8 أحرف على الأقل.');
+  setSyncMessage('⏳ جارٍ إنشاء الحساب...');
+  try {
+    const data = await authRequest('/auth/register', { name, email, password });
+    await onAuthSuccess(data, 'تم إنشاء حسابك وتسجيل دخولك ✅');
+  } catch (err) {
+    setSyncMessage('⚠️ ' + escapeHtml(err.message));
+  }
+}
+
+async function loginAccount() {
+  const email = document.getElementById('authEmail').value.trim();
+  const password = document.getElementById('authPassword').value;
+  if (!email || !password) return setSyncMessage('⚠️ أدخل البريد وكلمة المرور.');
+  setSyncMessage('⏳ جارٍ تسجيل الدخول...');
+  try {
+    const data = await authRequest('/auth/login', { email, password });
+    await onAuthSuccess(data, 'تم تسجيل دخولك ✅');
+  } catch (err) {
+    setSyncMessage('⚠️ ' + escapeHtml(err.message));
+  }
+}
+
+async function onAuthSuccess(data, welcome) {
+  state.authToken = data.token;
+  state.authUser = data.user;
+  persist(true);
+  toast(welcome);
+  await initialSync(welcome);
+}
+
+function logoutAccount() {
+  state.authToken = '';
+  state.authUser = null;
+  state.lastSyncAt = '';
+  state.syncMessage = 'تم تسجيل الخروج. بياناتك المحلية باقية على هذا الجهاز كما هي.';
+  persist(true);
+  renderAll();
+}
+
+function toggleAutoSync(enabled) {
+  state.autoSync = Boolean(enabled);
+  persist(true);
+  toast(state.autoSync ? 'المزامنة التلقائية مفعّلة ☁️' : 'المزامنة التلقائية متوقفة');
+  if (state.autoSync) scheduleAutoSync();
+}
+
+function collectSyncData() {
+  // لا مفاتيح API ولا مفتاح سيرفر ولا توكنات في بيانات المزامنة أبداً
+  return {
+    agents: state.agents,
+    messages: state.messages,
+    tasks: state.tasks,
+    memory: state.memory,
+    activeAgentId: state.activeAgentId,
+    teamMode: state.teamMode,
+    provider: state.provider,
+    model: state.model
+  };
+}
+
+function applySyncData(data) {
+  if (!data || typeof data !== 'object') return;
+  applyingSync = true;
+  if (Array.isArray(data.agents) && data.agents.length) state.agents = data.agents;
+  if (Array.isArray(data.messages)) state.messages = data.messages;
+  if (Array.isArray(data.tasks)) state.tasks = data.tasks;
+  if (Array.isArray(data.memory)) state.memory = data.memory;
+  if (data.activeAgentId) state.activeAgentId = data.activeAgentId;
+  if (typeof data.teamMode === 'boolean') state.teamMode = data.teamMode;
+  if (typeof data.provider === 'string') state.provider = data.provider;
+  if (typeof data.model === 'string' && data.model) state.model = data.model;
+  persist(true);
+  applyingSync = false;
+  renderAll();
+}
+
+async function pushSync() {
+  const data = await serverRequest('/sync', {
+    method: 'PUT',
+    body: JSON.stringify({ data: collectSyncData() })
+  }, state.serverUrl, state.serverKey);
+  state.lastSyncAt = data.updatedAt || new Date().toISOString();
+  state.localUpdatedAt = state.lastSyncAt;
+  localStorage.setItem('agent_local_updated_at', state.localUpdatedAt);
+  persist(true);
+  return state.lastSyncAt;
+}
+
+async function syncNow(manual) {
+  if (!state.serverUrl || !state.authToken) {
+    if (manual) setSyncMessage('⚠️ سجّل دخولك أولاً واضبط رابط السيرفر.');
+    return;
+  }
+  if (manual) setSyncMessage('⏳ جارٍ المزامنة...');
+  try {
+    await pushSync();
+    setSyncMessage('✅ تمت المزامنة بنجاح في ' + escapeHtml(new Date(state.lastSyncAt).toLocaleString('ar')));
+    if (manual) toast('تمت المزامنة ☁️');
+  } catch (err) {
+    setSyncMessage('⚠️ فشلت المزامنة: ' + escapeHtml(err.message));
+  }
+}
+
+function scheduleAutoSync() {
+  if (!state.autoSync || !state.authToken || !state.serverUrl) return;
+  if (autoSyncTimer) clearTimeout(autoSyncTimer);
+  autoSyncTimer = setTimeout(() => { syncNow(false); }, 2500);
+}
+
+// عند تسجيل الدخول: الأحدث يفوز. إن وجدت نسخة سحابية أحدث من آخر تعديل محلي
+// طُبّقت، وإن كانت المحلية أحدث أو لا نسخة سحابية رُفعت المحلية.
+async function initialSync(welcome) {
+  setSyncMessage('⏳ جارٍ جلب بياناتك السحابية...');
+  try {
+    const cloud = await serverRequest('/sync', { method: 'GET' }, state.serverUrl, state.serverKey);
+    if (cloud && cloud.data && cloud.updatedAt) {
+      const cloudTime = Date.parse(cloud.updatedAt) || 0;
+      const localTime = Date.parse(state.localUpdatedAt || '') || 0;
+      if (cloudTime >= localTime) {
+        applySyncData(cloud.data);
+        state.lastSyncAt = cloud.updatedAt;
+        state.localUpdatedAt = cloud.updatedAt;
+        localStorage.setItem('agent_local_updated_at', state.localUpdatedAt);
+        persist(true);
+        setSyncMessage('✅ ' + escapeHtml(welcome) + '<br/>طُبّقت بياناتك السحابية (آخر تحديث ' +
+          escapeHtml(new Date(cloud.updatedAt).toLocaleString('ar')) + ').');
+        return;
+      }
+      await pushSync();
+      setSyncMessage('✅ ' + escapeHtml(welcome) + '<br/>بيانات هذا الجهاز أحدث، فرُفعت إلى حسابك السحابي.');
+      return;
+    }
+    await pushSync();
+    setSyncMessage('✅ ' + escapeHtml(welcome) + '<br/>لا نسخة سحابية بعد، فرُفعت بيانات هذا الجهاز إلى حسابك.');
+  } catch (err) {
+    setSyncMessage('⚠️ تم الدخول لكن تعذرت المزامنة الأولى: ' + escapeHtml(err.message));
+  }
+  renderAll();
 }
 
 function selectAgent(id) {

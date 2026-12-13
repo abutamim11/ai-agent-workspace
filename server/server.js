@@ -8,6 +8,8 @@
  */
 const http = require('node:http');
 const crypto = require('node:crypto');
+const fs = require('node:fs');
+const path = require('node:path');
 
 const PORT = parseInt(process.env.PORT || '3000', 10);
 const HOST = process.env.HOST || '0.0.0.0';
@@ -15,6 +17,14 @@ const SERVER_API_KEY = (process.env.SERVER_API_KEY || '').trim();
 const MAX_BODY_BYTES = parseInt(process.env.MAX_BODY_BYTES || '1048576', 10); // 1MB
 const PROVIDER_TIMEOUT_MS = parseInt(process.env.PROVIDER_TIMEOUT_MS || '120000', 10);
 const RATE_LIMIT_PER_MINUTE = parseInt(process.env.RATE_LIMIT_PER_MINUTE || '60', 10);
+const AUTH_RATE_LIMIT_PER_MINUTE = parseInt(process.env.AUTH_RATE_LIMIT_PER_MINUTE || '15', 10);
+const SYNC_MAX_BYTES = parseInt(process.env.SYNC_MAX_BYTES || '5242880', 10); // 5MB
+const DATA_FILE = process.env.DATA_FILE || path.join(__dirname, 'data', 'db.json');
+let AUTH_SECRET = (process.env.AUTH_SECRET || '').trim();
+if (!AUTH_SECRET) {
+  AUTH_SECRET = crypto.randomBytes(32).toString('hex');
+  console.warn('[تحذير] AUTH_SECRET غير مضبوط: وُلّد سر عشوائي لهذا التشغيل، وستنتهي جلسات المستخدمين عند إعادة تشغيل السيرفر. اضبط AUTH_SECRET في متغيرات البيئة للنشر الدائم.');
+}
 
 /* ------------------------------------------------------------------ */
 /* المزودون                                                            */
@@ -157,8 +167,8 @@ function sendJson(res, status, obj) {
     'Content-Type': 'application/json; charset=utf-8',
     'Content-Length': Buffer.byteLength(body),
     'Access-Control-Allow-Origin': '*',
-    'Access-Control-Allow-Headers': 'Authorization, Content-Type',
-    'Access-Control-Allow-Methods': 'GET, POST, OPTIONS'
+    'Access-Control-Allow-Headers': 'Authorization, Content-Type, X-Server-Key',
+    'Access-Control-Allow-Methods': 'GET, POST, PUT, OPTIONS'
   });
   res.end(body);
 }
@@ -166,13 +176,14 @@ function sendError(res, status, message) {
   sendJson(res, status, { error: message });
 }
 
-function readBody(req) {
+function readBody(req, maxBytes) {
+  const limit = maxBytes || MAX_BODY_BYTES;
   return new Promise((resolve, reject) => {
     const chunks = [];
     let size = 0;
     req.on('data', chunk => {
       size += chunk.length;
-      if (size > MAX_BODY_BYTES) {
+      if (size > limit) {
         reject(Object.assign(new Error('حجم الطلب أكبر من الحد المسموح'), { status: 413 }));
         req.destroy();
         return;
@@ -205,12 +216,152 @@ function rateLimited(ip) {
   return hits.length > RATE_LIMIT_PER_MINUTE;
 }
 
+function timingSafeStrEqual(a, b) {
+  const ba = Buffer.from(String(a || ''));
+  const bb = Buffer.from(String(b || ''));
+  if (!ba.length || ba.length !== bb.length) return false;
+  return crypto.timingSafeEqual(ba, bb);
+}
+
+// حماية نقاط المزودين بمفتاح السيرفر: يُرسل في X-Server-Key،
+// ويُقبل أيضاً في Authorization: Bearer للتوافق الخلفي.
 function authorized(req) {
   if (!SERVER_API_KEY) return true;
+  if (timingSafeStrEqual(req.headers['x-server-key'], SERVER_API_KEY)) return true;
   const header = req.headers.authorization || '';
   const token = header.startsWith('Bearer ') ? header.slice(7).trim() : '';
-  if (!token || token.length !== SERVER_API_KEY.length) return false;
-  return crypto.timingSafeEqual(Buffer.from(token), Buffer.from(SERVER_API_KEY));
+  return timingSafeStrEqual(token, SERVER_API_KEY);
+}
+
+// حد معدل أشد لمحاولات إنشاء الحساب وتسجيل الدخول لكل IP
+const authRateBuckets = new Map();
+function authRateLimited(ip) {
+  if (!AUTH_RATE_LIMIT_PER_MINUTE || AUTH_RATE_LIMIT_PER_MINUTE <= 0) return false;
+  const now = Date.now();
+  const hits = (authRateBuckets.get(ip) || []).filter(t => t > now - 60000);
+  hits.push(now);
+  authRateBuckets.set(ip, hits);
+  if (authRateBuckets.size > 10000) authRateBuckets.clear();
+  return hits.length > AUTH_RATE_LIMIT_PER_MINUTE;
+}
+
+/* ------------------------------------------------------------------ */
+/* الحسابات والتخزين السحابي (ملف JSON واحد، كتابة ذرية)               */
+/* ------------------------------------------------------------------ */
+let db = { users: [] };
+function loadDb() {
+  try {
+    const raw = fs.readFileSync(DATA_FILE, 'utf8');
+    const parsed = JSON.parse(raw);
+    if (parsed && Array.isArray(parsed.users)) db = parsed;
+  } catch (err) {
+    if (err.code !== 'ENOENT') console.warn('[تحذير] تعذر قراءة ملف البيانات، سيبدأ السيرفر بقاعدة فارغة:', err.message);
+  }
+}
+function saveDb() {
+  fs.mkdirSync(path.dirname(DATA_FILE), { recursive: true });
+  const tmp = DATA_FILE + '.tmp-' + process.pid;
+  fs.writeFileSync(tmp, JSON.stringify(db, null, 2), 'utf8');
+  fs.renameSync(tmp, DATA_FILE);
+}
+loadDb();
+
+function hashPassword(password, salt) {
+  return crypto.scryptSync(password, salt, 64).toString('hex');
+}
+function publicUser(u) {
+  return { id: u.id, name: u.name, email: u.email, createdAt: u.createdAt };
+}
+function findUserByEmail(email) {
+  return db.users.find(u => u.email === email) || null;
+}
+
+function base64url(buf) {
+  return Buffer.from(buf).toString('base64url');
+}
+function signToken(user) {
+  const now = Math.floor(Date.now() / 1000);
+  const header = base64url(JSON.stringify({ alg: 'HS256', typ: 'JWT' }));
+  const payload = base64url(JSON.stringify({
+    sub: user.id, email: user.email, name: user.name,
+    iat: now, exp: now + 30 * 24 * 60 * 60
+  }));
+  const sig = crypto.createHmac('sha256', AUTH_SECRET)
+    .update(header + '.' + payload).digest('base64url');
+  return header + '.' + payload + '.' + sig;
+}
+function verifyToken(token) {
+  if (!token || typeof token !== 'string') return null;
+  const parts = token.split('.');
+  if (parts.length !== 3) return null;
+  const expected = crypto.createHmac('sha256', AUTH_SECRET)
+    .update(parts[0] + '.' + parts[1]).digest('base64url');
+  if (!timingSafeStrEqual(parts[2], expected)) return null;
+  let payload;
+  try { payload = JSON.parse(Buffer.from(parts[1], 'base64url').toString('utf8')); }
+  catch { return null; }
+  if (!payload.sub || !payload.exp || payload.exp < Math.floor(Date.now() / 1000)) return null;
+  return db.users.find(u => u.id === payload.sub) || null;
+}
+function userFromRequest(req) {
+  const header = req.headers.authorization || '';
+  const token = header.startsWith('Bearer ') ? header.slice(7).trim() : '';
+  return verifyToken(token);
+}
+
+const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+async function handleRegister(req, res) {
+  const body = await readBody(req);
+  const name = String(body.name || '').trim().slice(0, 80);
+  const email = String(body.email || '').trim().toLowerCase();
+  const password = String(body.password || '');
+  if (!name) return sendError(res, 400, 'يلزم إدخال الاسم');
+  if (!EMAIL_RE.test(email)) return sendError(res, 400, 'صيغة البريد الإلكتروني غير صحيحة');
+  if (password.length < 8) return sendError(res, 400, 'كلمة المرور يجب أن تكون 8 أحرف على الأقل');
+  if (findUserByEmail(email)) return sendError(res, 409, 'يوجد حساب مسجل بهذا البريد الإلكتروني، سجّل الدخول بدلاً من ذلك');
+  const salt = crypto.randomBytes(16).toString('hex');
+  const user = {
+    id: crypto.randomUUID(),
+    name, email,
+    salt,
+    passHash: hashPassword(password, salt),
+    createdAt: new Date().toISOString(),
+    sync: null
+  };
+  db.users.push(user);
+  saveDb();
+  sendJson(res, 201, { token: signToken(user), user: publicUser(user) });
+}
+async function handleLogin(req, res) {
+  const body = await readBody(req);
+  const email = String(body.email || '').trim().toLowerCase();
+  const password = String(body.password || '');
+  const user = findUserByEmail(email);
+  // رسالة عامة واحدة حتى لا نكشف وجود الحساب من عدمه
+  if (!user || !timingSafeStrEqual(hashPassword(password, user.salt), user.passHash)) {
+    return sendError(res, 401, 'البريد الإلكتروني أو كلمة المرور غير صحيحة');
+  }
+  sendJson(res, 200, { token: signToken(user), user: publicUser(user) });
+}
+
+// مفاتيح البيانات المسموح بمزامنتها فقط — لا مفاتيح API ولا توكنات أبداً
+const SYNC_KEYS = ['agents', 'messages', 'tasks', 'memory', 'activeAgentId', 'teamMode', 'provider', 'model'];
+function sanitizeSyncData(data) {
+  if (!data || typeof data !== 'object' || Array.isArray(data)) return null;
+  const out = {};
+  for (const key of SYNC_KEYS) {
+    if (data[key] !== undefined) out[key] = data[key];
+  }
+  return out;
+}
+async function handleSyncPut(req, res, user) {
+  const body = await readBody(req, SYNC_MAX_BYTES);
+  const data = sanitizeSyncData(body.data);
+  if (!data) return sendError(res, 400, 'يلزم حقل data: كائن بيانات المزامنة');
+  const updatedAt = new Date().toISOString();
+  user.sync = { data, updatedAt };
+  saveDb();
+  sendJson(res, 200, { ok: true, updatedAt });
 }
 
 /* ------------------------------------------------------------------ */
@@ -501,8 +652,8 @@ const server = http.createServer(async (req, res) => {
     if (req.method === 'OPTIONS') {
       res.writeHead(204, {
         'Access-Control-Allow-Origin': '*',
-        'Access-Control-Allow-Headers': 'Authorization, Content-Type',
-        'Access-Control-Allow-Methods': 'GET, POST, OPTIONS'
+        'Access-Control-Allow-Headers': 'Authorization, Content-Type, X-Server-Key',
+        'Access-Control-Allow-Methods': 'GET, POST, PUT, OPTIONS'
       });
       return res.end();
     }
@@ -511,18 +662,43 @@ const server = http.createServer(async (req, res) => {
       return sendJson(res, 200, {
         ok: true,
         service: 'ai-agent-workspace-server',
-        version: '1.2.0',
+        version: '1.3.0',
         providersConfigured: PROVIDERS.filter(isConfigured).map(p => p.id),
         time: new Date().toISOString()
       });
     }
 
     const ip = (req.socket && req.socket.remoteAddress) || 'unknown';
+
+    // نقاط الحسابات: التسجيل والدخول بحد معدل أشد، دون مفتاح سيرفر
+    if (req.method === 'POST' && (path === '/auth/register' || path === '/auth/login')) {
+      if (authRateLimited(ip)) {
+        return sendError(res, 429, 'محاولات كثيرة، انتظر دقيقة ثم حاول مجدداً');
+      }
+      return path === '/auth/register' ? await handleRegister(req, res) : await handleLogin(req, res);
+    }
+    // نقاط الحساب والمزامنة تتطلب توكن مستخدم صالحاً في Authorization: Bearer
+    if (path === '/auth/me' || path === '/sync') {
+      const user = userFromRequest(req);
+      if (!user) return sendError(res, 401, 'يلزم تسجيل الدخول أولاً');
+      if (req.method === 'GET' && path === '/auth/me') {
+        return sendJson(res, 200, { user: publicUser(user) });
+      }
+      if (req.method === 'GET' && path === '/sync') {
+        return sendJson(res, 200, {
+          data: user.sync ? user.sync.data : null,
+          updatedAt: user.sync ? user.sync.updatedAt : null
+        });
+      }
+      if (req.method === 'PUT' && path === '/sync') return await handleSyncPut(req, res, user);
+      return sendError(res, 404, 'نقطة نهاية غير موجودة');
+    }
+
     if (rateLimited(ip)) {
       return sendError(res, 429, 'تجاوزت حد الطلبات، انتظر قليلاً ثم حاول مجدداً');
     }
     if (!authorized(req)) {
-      return sendError(res, 401, 'غير مصرّح: يلزم مفتاح سيرفر صحيح في ترويسة Authorization: Bearer');
+      return sendError(res, 401, 'غير مصرّح: يلزم مفتاح سيرفر صحيح في ترويسة X-Server-Key');
     }
 
     if (req.method === 'GET' && path === '/providers') {
@@ -543,7 +719,7 @@ const server = http.createServer(async (req, res) => {
     if (req.method === 'POST' && path === '/chat') return await handleChat(req, res);
     if (req.method === 'POST' && path === '/team') return await handleTeam(req, res);
 
-    return sendError(res, 404, 'نقطة نهاية غير موجودة. المتاح: GET /health, GET /providers, GET /agents, POST /chat, POST /team');
+    return sendError(res, 404, 'نقطة نهاية غير موجودة. المتاح: GET /health, GET /providers, GET /agents, POST /chat, POST /team, POST /auth/register, POST /auth/login, GET /auth/me, GET/PUT /sync');
   } catch (err) {
     const status = (err && err.status) || 502;
     if (!res.headersSent) sendError(res, status, sanitize(err && err.message) || 'خطأ داخلي في السيرفر');
@@ -555,4 +731,5 @@ server.listen(PORT, HOST, () => {
   console.log(`AI Agent Workspace server listening on http://${HOST}:${PORT}`);
   console.log('Configured providers:', configured.length ? configured.join(', ') : '(none — set a provider API key env var)');
   console.log('Server API key auth:', SERVER_API_KEY ? 'enabled' : 'disabled (set SERVER_API_KEY to enable)');
+  console.log('Accounts/sync data file:', DATA_FILE, '| registered users:', db.users.length);
 });

@@ -224,6 +224,38 @@
     cursor: pointer;
   }
   .send-btn:disabled { opacity: 0.5; }
+  .team-btn {
+    background: var(--card-2);
+    border: 1px solid var(--border);
+    color: var(--muted);
+    border-radius: 14px;
+    height: 44px;
+    padding: 0 12px;
+    font-family: inherit;
+    font-weight: 700;
+    font-size: 12.5px;
+    cursor: pointer;
+    white-space: nowrap;
+  }
+  .team-btn.on {
+    background: linear-gradient(135deg, rgba(52,211,153,0.25), rgba(56,189,248,0.25));
+    border-color: var(--success);
+    color: var(--success);
+  }
+  .team-btn:disabled { opacity: 0.5; }
+  .msg-header {
+    display: flex;
+    align-items: center;
+    gap: 7px;
+    font-weight: 700;
+    font-size: 13px;
+    color: var(--accent);
+    margin-bottom: 8px;
+    padding-bottom: 7px;
+    border-bottom: 1px solid var(--border);
+  }
+  .msg.team-summary { border-color: rgba(52, 211, 153, 0.45); }
+  .msg.team-summary .msg-header { color: var(--success); }
 
   .section-card {
     background: var(--card);
@@ -393,6 +425,19 @@
 
     <div class="section-card">
       <div class="section-header">
+        <h3>👥 فريق الوكلاء</h3>
+        <button class="team-btn" id="teamToggleSettings" onclick="toggleTeamMode()">إيقاف</button>
+      </div>
+      <p style="font-size:12.5px; color:var(--muted); line-height:1.7;">
+        عند التفعيل يعمل جميع الوكلاء (الافتراضيون والمخصصون) معاً على هدفك بالتتابع:
+        كل وكيل يرى الهدف ومخرجات من سبقه وذاكرة العمل، ثم تصلك خلاصة موحدة للفريق.
+        يمكنك التفعيل أيضاً من زر «👥 الفريق» بجانب مربع الإرسال.
+      </p>
+      <div id="teamMembers" style="font-size:12.5px; margin-top:8px; line-height:1.9;"></div>
+    </div>
+
+    <div class="section-card">
+      <div class="section-header">
         <h3>🤖 اختيار الوكيل المتخصص</h3>
       </div>
       <div id="agentsContainer"></div>
@@ -412,6 +457,7 @@
 </main>
 
 <div class="composer" id="composerBar">
+  <button class="team-btn" id="teamToggleComposer" onclick="toggleTeamMode()" title="وضع فريق الوكلاء">👥 الفريق</button>
   <textarea id="promptInput" rows="1" placeholder="اكتب هدفك أو مهمتك للوكيل..."></textarea>
   <button class="send-btn" id="sendBtn" onclick="handleSend()">إرسال</button>
 </div>
@@ -477,6 +523,7 @@ let state = {
   tasks: JSON.parse(localStorage.getItem('agent_tasks') || '[]'),
   memory: JSON.parse(localStorage.getItem('agent_memory') || '[]'),
   currentTab: 'chat',
+  teamMode: localStorage.getItem('agent_team_mode') === '1',
   busy: false
 };
 
@@ -488,10 +535,19 @@ function persist() {
   localStorage.setItem('agent_messages', JSON.stringify(state.messages));
   localStorage.setItem('agent_tasks', JSON.stringify(state.tasks));
   localStorage.setItem('agent_memory', JSON.stringify(state.memory));
+  localStorage.setItem('agent_team_mode', state.teamMode ? '1' : '0');
 }
 
 function getActiveAgent() {
   return state.agents.find(a => a.id === state.activeAgentId) || state.agents[0];
+}
+
+function toggleTeamMode() {
+  if (state.busy) return toast('انتظر انتهاء العمل الحالي أولاً');
+  state.teamMode = !state.teamMode;
+  persist();
+  renderAll();
+  toast(state.teamMode ? 'تم تفعيل وضع فريق الوكلاء 👥' : 'تم إيقاف وضع الفريق، عودة للوكيل الفردي');
 }
 
 function toast(msg) {
@@ -552,11 +608,31 @@ function formatMarkdown(md) {
 
 function renderAll() {
   const agent = getActiveAgent();
-  document.getElementById('hdrIcon').textContent = agent.icon;
-  document.getElementById('hdrName').textContent = agent.name;
+  document.getElementById('hdrIcon').textContent = state.teamMode ? '👥' : agent.icon;
+  document.getElementById('hdrName').textContent = state.teamMode ? 'فريق الوكلاء' : agent.name;
   document.getElementById('hdrStatus').textContent = state.apiKey
-    ? (state.busy ? 'يفكر وينفذ الآن...' : 'متصل • اضغط لتبديل الوكيل')
+    ? (state.busy
+        ? (state.teamMode ? 'الفريق يعمل الآن بالتتابع...' : 'يفكر وينفذ الآن...')
+        : (state.teamMode ? state.agents.length + ' وكلاء مرتبطين • اضغط للإعدادات' : 'متصل • اضغط لتبديل الوكيل'))
     : '⚠️ اضغط هنا لإدخال مفتاح Gemini API';
+
+  const teamBtnC = document.getElementById('teamToggleComposer');
+  teamBtnC.classList.toggle('on', state.teamMode);
+  teamBtnC.textContent = state.teamMode ? '👥 الفريق ✓' : '👥 الفريق';
+  teamBtnC.disabled = state.busy;
+  const teamBtnS = document.getElementById('teamToggleSettings');
+  if (teamBtnS) {
+    teamBtnS.classList.toggle('on', state.teamMode);
+    teamBtnS.textContent = state.teamMode ? 'مفعّل ✓' : 'إيقاف';
+    teamBtnS.disabled = state.busy;
+  }
+  const teamMembers = document.getElementById('teamMembers');
+  if (teamMembers) {
+    teamMembers.innerHTML = state.agents.map(a => escapeHtml(a.icon + ' ' + a.name)).join('<br/>');
+  }
+  document.getElementById('promptInput').placeholder = state.teamMode
+    ? 'اكتب هدفك وسيعمل عليه جميع الوكلاء معاً...'
+    : 'اكتب هدفك أو مهمتك للوكيل...';
 
   document.getElementById('apiKeyInput').value = state.apiKey;
   document.getElementById('modelSelect').value = state.model;
@@ -585,8 +661,12 @@ function renderAll() {
       const sourcesHtml = (m.sources && m.sources.length)
         ? `<div class="sources-box"><strong>🌐 المصادر الحية:</strong>${m.sources.map(s => `<a href="${escapeHtml(s.uri)}">🔗 ${escapeHtml(s.title || s.uri)}</a>`).join('')}</div>`
         : '';
+      const headerHtml = m.agentName
+        ? `<div class="msg-header"><span>${escapeHtml(m.agentIcon || '🤖')}</span><span>${escapeHtml(m.agentName)}</span></div>`
+        : '';
       return `
-        <div class="msg assistant">
+        <div class="msg assistant ${m.teamSummary ? 'team-summary' : ''}">
+          ${headerHtml}
           ${thoughtHtml}
           <div>${formatMarkdown(m.content)}</div>
           ${sourcesHtml}
@@ -742,7 +822,7 @@ function shareSession() {
   const agent = getActiveAgent();
   let report = `# تقرير جلسة: ${agent.name}\n\n`;
   state.messages.forEach(m => {
-    report += `### ${m.role === 'user' ? '👤 المستخدم' : agent.icon + ' الوكيل'}\n${m.content}\n\n`;
+    report += `### ${m.role === 'user' ? '👤 المستخدم' : (m.agentIcon || agent.icon) + ' ' + (m.agentName || agent.name)}\n${m.content}\n\n`;
   });
   if (window.AndroidBridge && window.AndroidBridge.shareText) {
     window.AndroidBridge.shareText('تقرير الوكيل الذكي', report);
@@ -752,28 +832,36 @@ function shareSession() {
   }
 }
 
-async function callGeminiAgent(userText) {
-  if (!state.apiKey) {
-    toast('يرجى إدخال مفتاح Gemini API أولاً');
-    switchTab('settings');
-    return;
+function extractTasksFromText(text) {
+  const tasks = [];
+  const tasksMatch = text.match(/<tasks>([\s\S]*?)<\/tasks>/i);
+  let clean = text;
+  if (tasksMatch) {
+    tasksMatch[1]
+      .split('\n')
+      .map(l => l.replace(/^[-*•\d.)\s]+/, '').trim())
+      .filter(l => l.length > 3)
+      .forEach(title => tasks.push(title));
+    clean = clean.replace(tasksMatch[0], '').trim();
   }
+  return { clean, tasks };
+}
 
-  state.busy = true;
-  document.getElementById('sendBtn').disabled = true;
-  state.messages.push({ role: 'user', content: userText });
-  persist();
-  renderAll();
+function addExtractedTasks(titles) {
+  titles.forEach(title => {
+    if (!state.tasks.some(t => t.title === title)) {
+      state.tasks.push({ title, done: false });
+    }
+  });
+}
 
-  const mainEl = document.getElementById('mainScroll');
-  mainEl.scrollTop = mainEl.scrollHeight;
-
-  const agent = getActiveAgent();
+// نداء واحد لوكيل محدد: يعيد {thought, content, sources, tasks} أو يرمي خطأ
+async function fetchAgentResponse(agent, userText, extraContext) {
   const memoryBlock = state.memory.length
     ? `\n\n[ذاكرة العمل النشطة]:\n- ${state.memory.join('\n- ')}`
     : '';
 
-  const systemInstruction = `${agent.prompt}${memoryBlock}
+  const systemInstruction = `${agent.prompt}${memoryBlock}${extraContext || ''}
 
 التزم بهيكلة ردك بالصيغة التالية دائماً:
 <thought>
@@ -784,84 +872,184 @@ async function callGeminiAgent(userText) {
 إذا كان الطلب يتضمن مشروعاً أو خطة قابلة للتجزئة، اكتب هنا حتى 4 مهام فرعية قابلة للتنفيذ كل مهمة في سطر يبدأ بـ "- "، وإلا اتركه فارغاً.
 </tasks>`;
 
-  const contents = state.messages.slice(-10).map(m => ({
-    role: m.role === 'user' ? 'user' : 'model',
-    parts: [{ text: m.content }]
-  }));
-
   const body = {
     system_instruction: { parts: [{ text: systemInstruction }] },
-    contents
+    contents: [{ role: 'user', parts: [{ text: userText }] }]
   };
   if (agent.useSearch) {
     body.tools = [{ google_search: {} }];
   }
 
+  const resp = await fetch(
+    `https://generativelanguage.googleapis.com/v1beta/models/${state.model}:generateContent?key=${encodeURIComponent(state.apiKey)}`,
+    {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(body)
+    }
+  );
+  const data = await resp.json();
+  if (!resp.ok) {
+    throw new Error((data.error && data.error.message) || 'خطأ في الاتصال بـ Gemini API');
+  }
+
+  const rawText = (data.candidates?.[0]?.content?.parts || [])
+    .map(part => part.text || '')
+    .join('\n');
+
+  let thought = '';
+  let cleanAnswer = rawText;
+  const thoughtMatch = cleanAnswer.match(/<thought>([\s\S]*?)<\/thought>/i);
+  if (thoughtMatch) {
+    thought = thoughtMatch[1].trim();
+    cleanAnswer = cleanAnswer.replace(thoughtMatch[0], '').trim();
+  }
+  const extracted = extractTasksFromText(cleanAnswer);
+  cleanAnswer = extracted.clean;
+
+  const chunks = data.candidates?.[0]?.groundingMetadata?.groundingChunks || [];
+  const sources = chunks
+    .filter(c => c.web && c.web.uri)
+    .map(c => ({ title: c.web.title, uri: c.web.uri }));
+
+  return { thought, content: cleanAnswer || rawText, sources, tasks: extracted.tasks };
+}
+
+function scrollChatToBottom() {
+  const mainEl = document.getElementById('mainScroll');
+  mainEl.scrollTop = mainEl.scrollHeight;
+}
+
+function setBusy(busy) {
+  state.busy = busy;
+  document.getElementById('sendBtn').disabled = busy;
+  persist();
+  renderAll();
+}
+
+async function callGeminiAgent(userText) {
+  if (!state.apiKey) {
+    toast('يرجى إدخال مفتاح Gemini API أولاً');
+    switchTab('settings');
+    return;
+  }
+  const agent = getActiveAgent();
+  state.messages.push({ role: 'user', content: userText });
+  setBusy(true);
+  scrollChatToBottom();
   try {
-    const resp = await fetch(
-      `https://generativelanguage.googleapis.com/v1beta/models/${state.model}:generateContent?key=${encodeURIComponent(state.apiKey)}`,
-      {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(body)
-      }
-    );
-    const data = await resp.json();
-    if (!resp.ok) {
-      throw new Error((data.error && data.error.message) || 'خطأ في الاتصال بـ Gemini API');
-    }
-
-    const rawText = (data.candidates?.[0]?.content?.parts || [])
-      .map(p => p.text || '')
+    const history = state.messages.slice(-11, -1)
+      .map(m => (m.role === 'user' ? 'المستخدم: ' : 'الوكيل: ') + m.content)
       .join('\n');
-
-    let thought = '';
-    let cleanAnswer = rawText;
-
-    const thoughtMatch = cleanAnswer.match(/<thought>([\s\S]*?)<\/thought>/i);
-    if (thoughtMatch) {
-      thought = thoughtMatch[1].trim();
-      cleanAnswer = cleanAnswer.replace(thoughtMatch[0], '').trim();
-    }
-
-    const tasksMatch = cleanAnswer.match(/<tasks>([\s\S]*?)<\/tasks>/i);
-    if (tasksMatch) {
-      const lines = tasksMatch[1]
-        .split('\n')
-        .map(l => l.replace(/^[-*•\d.)\s]+/, '').trim())
-        .filter(l => l.length > 3);
-      lines.forEach(title => {
-        if (!state.tasks.some(t => t.title === title)) {
-          state.tasks.push({ title, done: false });
-        }
-      });
-      cleanAnswer = cleanAnswer.replace(tasksMatch[0], '').trim();
-    }
-
-    const chunks = data.candidates?.[0]?.groundingMetadata?.groundingChunks || [];
-    const sources = chunks
-      .filter(c => c.web && c.web.uri)
-      .map(c => ({ title: c.web.title, uri: c.web.uri }));
-
+    const extra = history ? `\n\n[سياق المحادثة الأخيرة]:\n${history}` : '';
+    const result = await fetchAgentResponse(agent, userText, extra);
+    addExtractedTasks(result.tasks);
     state.messages.push({
       role: 'assistant',
-      thought,
-      content: cleanAnswer || rawText,
-      sources
+      agentName: agent.name,
+      agentIcon: agent.icon,
+      thought: result.thought,
+      content: result.content,
+      sources: result.sources
     });
   } catch (err) {
     state.messages.push({
       role: 'assistant',
+      agentName: agent.name,
+      agentIcon: agent.icon,
       thought: '',
       content: '⚠️ تعذر إتمام الطلب: ' + err.message
     });
   } finally {
-    state.busy = false;
-    document.getElementById('sendBtn').disabled = false;
+    setBusy(false);
+    scrollChatToBottom();
+  }
+}
+
+// وضع فريق الوكلاء: جميع الوكلاء بالتتابع على نفس الهدف ثم خلاصة موحدة
+async function runTeam(goal) {
+  if (!state.apiKey) {
+    toast('يرجى إدخال مفتاح Gemini API أولاً');
+    switchTab('settings');
+    return;
+  }
+  const team = state.agents.slice();
+  state.messages.push({ role: 'user', content: '👥 [فريق الوكلاء] ' + goal });
+  setBusy(true);
+  scrollChatToBottom();
+
+  const outputs = [];
+  for (let i = 0; i < team.length; i++) {
+    const agent = team[i];
+    const placeholder = {
+      role: 'assistant',
+      agentName: agent.name + ' (' + (i + 1) + '/' + team.length + ')',
+      agentIcon: agent.icon,
+      thought: '',
+      content: '⏳ يعمل الآن على الهدف...'
+    };
+    state.messages.push(placeholder);
     persist();
     renderAll();
-    mainEl.scrollTop = mainEl.scrollHeight;
+    scrollChatToBottom();
+
+    const previous = outputs.length
+      ? '\n\n[مخرجات زملائك في الفريق قبلك]:\n' + outputs
+          .map(o => '--- ' + o.agent.icon + ' ' + o.agent.name + ' ---\n' + o.content)
+          .join('\n\n')
+      : '';
+    const teamContext = `\n\n[وضع فريق الوكلاء]: أنت العضو ${i + 1} من ${team.length} في فريق يعمل على هدف واحد. ركّز على تخصصك، وابنِ على مخرجات زملائك السابقين دون تكرارها، وأكمل ما ينقصها.${previous}`;
+
+    try {
+      const result = await fetchAgentResponse(agent, goal, teamContext);
+      addExtractedTasks(result.tasks);
+      placeholder.thought = result.thought;
+      placeholder.content = result.content;
+      placeholder.sources = result.sources;
+      outputs.push({ agent, content: result.content });
+    } catch (err) {
+      placeholder.content = '⚠️ تعذر عمل هذا الوكيل: ' + err.message + '\nسيتابع باقي الفريق العمل.';
+      outputs.push({ agent, content: '(تعذر: ' + err.message + ')' });
+    }
+    persist();
+    renderAll();
+    scrollChatToBottom();
   }
+
+  // الخلاصة الموحدة
+  const summaryPlaceholder = {
+    role: 'assistant',
+    agentName: 'الخلاصة الموحدة للفريق',
+    agentIcon: '🏆',
+    teamSummary: true,
+    thought: '',
+    content: '⏳ يجمع الفريق الخلاصة الموحدة...'
+  };
+  state.messages.push(summaryPlaceholder);
+  persist();
+  renderAll();
+  scrollChatToBottom();
+
+  try {
+    const planner = state.agents.find(a => a.id === 'planner') || team[0];
+    const allOutputs = outputs
+      .map(o => '--- ' + o.agent.icon + ' ' + o.agent.name + ' ---\n' + o.content)
+      .join('\n\n');
+    const summaryContext = `\n\n[مخرجات جميع أعضاء الفريق]:\n${allOutputs}\n\n[مهمتك الآن]: اكتب الخلاصة الموحدة للفريق: أهم النتائج المتفق عليها، ثم الخطوات التالية العملية مرتبة بالأولوية، دون تكرار كل التفاصيل.`;
+    const result = await fetchAgentResponse(planner, 'لخّص عمل الفريق على الهدف التالي: ' + goal, summaryContext);
+    addExtractedTasks(result.tasks);
+    summaryPlaceholder.thought = result.thought;
+    summaryPlaceholder.content = result.content;
+    summaryPlaceholder.sources = result.sources;
+  } catch (err) {
+    summaryPlaceholder.content = '## خلاصة الفريق\n' + outputs
+      .map(o => '- **' + o.agent.name + ':** ' + o.content.split('\n').filter(Boolean).slice(0, 2).join(' '))
+      .join('\n') + '\n\n(تعذر توليد خلاصة ذكية: ' + err.message + '، فجُمعت هذه الخلاصة محلياً من مخرجات الوكلاء.)';
+  }
+
+  setBusy(false);
+  scrollChatToBottom();
+  toast('اكتمل عمل فريق الوكلاء 🏆');
 }
 
 function handleSend() {
@@ -870,7 +1058,11 @@ function handleSend() {
   const txt = inp.value.trim();
   if (!txt) return;
   inp.value = '';
-  callGeminiAgent(txt);
+  if (state.teamMode) {
+    runTeam(txt);
+  } else {
+    callGeminiAgent(txt);
+  }
 }
 
 async function executeTask(i) {

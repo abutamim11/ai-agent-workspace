@@ -7,13 +7,26 @@ const PRODUCTS=[
 {id:'unlock',name:'فتح الشبكات',cat:'صيانة',icon:'🔓',desc:'فتح شبكات الهواتف المقفلة.'},
 {id:'charge',name:'شحن الرصيد',cat:'خدمات',icon:'⚡',desc:'شحن رصيد لجميع الشبكات.'},
 {id:'repair',name:'صيانة عامة للهواتف',cat:'صيانة',icon:'🛠️',desc:'فحص وصيانة أعطال الهواتف الذكية.'}];
+const META_PRODUCTS={
+'ABT-001':'هاتف Samsung Galaxy A15','ABT-002':'هاتف Samsung Galaxy A25',
+'ABT-003':'هاتف Xiaomi Redmi Note 13','ABT-004':'هاتف Tecno Spark 20',
+'ABT-005':'هاتف Infinix Hot 40','ABT-006':'شاحن سريع','ABT-007':'جراب هاتف',
+'ABT-008':'زجاج حماية شاشة','ABT-009':'سماعات بلوتوث','ABT-010':'كابل شحن',
+'ABT-011':'استبدال الشاشات','ABT-012':'استبدال البطاريات',
+'ABT-013':'البرمجة وإصلاح البرمجيات','ABT-014':'فتح الشبكات'};
+function importMetaProducts(){try{const q=new URLSearchParams(location.search).get('products');if(!q)return;
+ const c=cart();let changed=false;
+ q.split(',').forEach(part=>{const m=part.trim().match(/^([A-Za-z0-9_-]+)(?::(\d+))?$/);if(!m)return;
+  const id=m[1].toUpperCase(),qty=Math.min(99,Math.max(1,parseInt(m[2]||'1',10)||1));
+  c[id]=qty;changed=true});
+ if(changed)save(c)}catch(e){}}
 const WA='967770937093';
 const cart=()=>JSON.parse(localStorage.getItem('atm_cart')||'{}');
 const save=c=>{localStorage.setItem('atm_cart',JSON.stringify(c));badge()};
 function badge(){const n=Object.values(cart()).reduce((a,b)=>a+b,0);document.querySelectorAll('.cart-count').forEach(e=>e.textContent=n)}
 function add(id){const c=cart();c[id]=(c[id]||0)+1;save(c);alert('أُضيف إلى العربة ✅')}
 function setQty(id,q){const c=cart();if(q<1)delete c[id];else c[id]=q;save(c);renderCart()}
-function cartItems(){const c=cart();return Object.entries(c).map(([id,q])=>({...PRODUCTS.find(p=>p.id===id),q})).filter(x=>x.name)}
+function cartItems(){const c=cart();return Object.entries(c).map(([id,q])=>{const p=PRODUCTS.find(x=>x.id===id);return{id,q,icon:p?p.icon:'🛍️',name:p?p.name:(META_PRODUCTS[id]?META_PRODUCTS[id]+' ('+id+')':id)}})}
 function renderProducts(f='الكل',q=''){const el=document.getElementById('products');if(!el)return;
  el.innerHTML=PRODUCTS.filter(p=>(f==='الكل'||p.cat===f)&&p.name.includes(q)).map(p=>`
  <article class="card"><div class="icon">${p.icon}</div><h3>${p.name}</h3><p>${p.desc}</p>
@@ -33,6 +46,6 @@ function submitOrder(e){e.preventDefault();const items=cartItems();if(!items.len
  `الاسم: ${f.get('name')}`,`الهاتف: ${f.get('phone')}`,`العنوان: ${f.get('address')||'-'}`,
  `ملاحظات: ${f.get('notes')||'-'}`,'السعر: عند التواصل'];
  window.open(`https://wa.me/${WA}?text=${encodeURIComponent(lines.join('\n'))}`,'_blank')}
-document.addEventListener('DOMContentLoaded',()=>{badge();renderProducts();renderCart();
+document.addEventListener('DOMContentLoaded',()=>{importMetaProducts();badge();renderProducts();renderCart();
  const s=document.getElementById('search');if(s)s.oninput=()=>renderProducts(document.querySelector('.cat.active')?.dataset.c||'الكل',s.value);
  document.querySelectorAll('.cat').forEach(b=>b.onclick=()=>{document.querySelectorAll('.cat').forEach(x=>x.classList.remove('active'));b.classList.add('active');renderProducts(b.dataset.c,s?.value||'')})});

@@ -6,14 +6,17 @@ const PRODUCTS=[
 {id:'software',name:'البرمجة وإصلاح البرمجيات',cat:'صيانة',icon:'💻',desc:'برمجة الهواتف وإصلاح مشاكل السوفتوير.'},
 {id:'unlock',name:'فتح الشبكات',cat:'صيانة',icon:'🔓',desc:'فتح شبكات الهواتف المقفلة.'},
 {id:'charge',name:'شحن الرصيد',cat:'خدمات',icon:'⚡',desc:'شحن رصيد لجميع الشبكات.'},
-{id:'repair',name:'صيانة عامة للهواتف',cat:'صيانة',icon:'🛠️',desc:'فحص وصيانة أعطال الهواتف الذكية.'}];
+{id:'repair',name:'صيانة عامة للهواتف',cat:'صيانة',icon:'🛠️',desc:'فحص وصيانة أعطال الهواتف الذكية.'},
+{id:'parts',name:'قطع غيار الهواتف',cat:'إكسسوارات',icon:'⚙️',desc:'قطع غيار للهواتف الذكية. اسألنا عن القطعة المناسبة لجهازك.'}];
 const META_PRODUCTS={
 'ABT-001':'هاتف Samsung Galaxy A15','ABT-002':'هاتف Samsung Galaxy A25',
 'ABT-003':'هاتف Xiaomi Redmi Note 13','ABT-004':'هاتف Tecno Spark 20',
 'ABT-005':'هاتف Infinix Hot 40','ABT-006':'شاحن سريع','ABT-007':'جراب هاتف',
 'ABT-008':'زجاج حماية شاشة','ABT-009':'سماعات بلوتوث','ABT-010':'كابل شحن',
 'ABT-011':'استبدال الشاشات','ABT-012':'استبدال البطاريات',
-'ABT-013':'البرمجة وإصلاح البرمجيات','ABT-014':'فتح الشبكات'};
+'ABT-013':'البرمجة وإصلاح البرمجيات','ABT-014':'فتح الشبكات',
+'ABT-015':'شحن رصيد','ABT-016':'صيانة عامة للهواتف','ABT-017':'برمجة الهواتف',
+'ABT-018':'إكسسوارات متنوعة','ABT-019':'قطع غيار الهواتف','ABT-020':'هواتف ذكية حديثة'};
 function importMetaProducts(){try{const q=new URLSearchParams(location.search).get('products');if(!q)return;
  const c=cart();let changed=false;
  q.split(',').forEach(part=>{const m=part.trim().match(/^([A-Za-z0-9_-]+)(?::(\d+))?$/);if(!m)return;
